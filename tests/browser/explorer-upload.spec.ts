@@ -1,9 +1,24 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test as base, webkit, type Page, type TestInfo } from '@playwright/test'
 import type { WebIDEInstanceHandle } from '../../src/web-ide/contracts/instance'
 import { expectCleanBrowser, observeBrowserDiagnostics } from './browser-test-helpers'
+
+// WebKit private contexts reject OPFS writes. Exercise reloads with a
+// storage-backed WebKit profile, as a returning user would.
+const test = base.extend<{ storagePage: Page }>({
+  storagePage: async ({ page, browserName, baseURL }, use) => {
+    if (browserName !== 'webkit') return use(page)
+    const profile = await mkdtemp(join(tmpdir(), 'explorer-webkit-'))
+    try {
+      const context = await webkit.launchPersistentContext(profile, { baseURL })
+      try { await use(await context.newPage()) } finally { await context.close() }
+    } finally {
+      await rm(profile, { recursive: true, force: true })
+    }
+  },
+})
 
 type ProbeWindow = typeof window & { __webIDEWorkspaceProbe: { handle(): WebIDEInstanceHandle } }
 
@@ -13,7 +28,7 @@ async function attachScreenshot(info: TestInfo, page: Page, filename: string) {
   await info.attach(filename, { path, contentType: 'image/png' })
 }
 
-test('Explorer picker imports a batch into the selected folder and preserves a colliding file', async ({ page }, info) => {
+test('Explorer picker imports a batch into the selected folder and preserves a colliding file', async ({ storagePage: page }, info) => {
   const diagnostics = observeBrowserDiagnostics(page)
   await page.goto('/?workspace-probe=opfs-hierarchy')
   const tree = page.getByRole('tree', { name: 'Workspace files' })
