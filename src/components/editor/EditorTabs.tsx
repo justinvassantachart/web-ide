@@ -9,7 +9,7 @@
 
 import {
     useCallback, useEffect, useLayoutEffect, useRef, useState,
-    type PointerEvent as ReactPointerEvent,
+    type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
     useWorkbenchEditorStore,
@@ -165,17 +165,45 @@ function EditorTabStrip() {
         slider.addEventListener('pointercancel', end)
     }
 
+    const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+        const tabs = strip.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+        if (!tabs) return
+        let next: number
+        switch (event.key) {
+            case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break
+            case 'ArrowRight': next = (index + 1) % tabs.length; break
+            case 'Home': next = 0; break
+            case 'End': next = tabs.length - 1; break
+            case 'Delete': {
+                event.preventDefault()
+                const neighbor = tabs[index + 1] ?? tabs[index - 1]
+                closeFile(openFiles[index], (path) => workspace.readFile(path))
+                neighbor?.focus()
+                return
+            }
+            default: return
+        }
+        event.preventDefault()
+        tabs[next].focus()
+        tabs[next].click()
+    }
+
     return (
         <div ref={container} className="nova-tab-strip-container">
             <div ref={strip} className="nova-tab-strip" role="tablist" aria-label="Open editors">
-                {openFiles.map((path) => {
+                {openFiles.map((path, index) => {
                     const name = path.split('/').pop() ?? path
                     const active = path === activeFile
                     return (
-                        <div
+                        <button
                             key={path}
+                            type="button"
                             role="tab"
                             aria-selected={active}
+                            tabIndex={active ? 0 : -1}
+                            aria-keyshortcuts="Delete"
+                            aria-description="Press Delete to close this file."
+                            onKeyDown={(event) => onTabKeyDown(event, index)}
                             className={`nova-tab${active ? ' active' : ''}`}
                             onMouseEnter={(event) => showTabHover(event.currentTarget, path)}
                             onMouseMove={(event) => showTabHover(event.currentTarget, path)}
@@ -189,9 +217,9 @@ function EditorTabStrip() {
                         >
                             <img src={getFileIconUrl(name)} className="h-4 w-4" alt="" draggable={false} />
                             <span className="nova-tab-label">{name}</span>
-                            <button
-                                type="button"
-                                aria-label={`Close ${name}`}
+                            <span
+                                aria-hidden="true"
+                                title={`Close ${name}`}
                                 className="nova-tab-close"
                                 onClick={(e) => {
                                     e.stopPropagation()
@@ -199,8 +227,8 @@ function EditorTabStrip() {
                                 }}
                             >
                                 <Codicon name="close" size={14} />
-                            </button>
-                        </div>
+                            </span>
+                        </button>
                     )
                 })}
             </div>

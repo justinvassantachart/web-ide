@@ -86,6 +86,24 @@ test('editor tabs keep their labels, reveal the active tab and scroll with a mou
   expectCleanBrowser(diagnostics)
 })
 
+test('keyboard navigation and Delete preserve focus on the selected editor', async ({ page }) => {
+  await openOverflowWorkspace(page)
+  await openAllFiles(page, LAST_PATH)
+  const strip = page.getByRole('tablist', { name: 'Open editors' })
+  const selected = strip.getByRole('tab', { selected: true })
+  await selected.focus()
+  await selected.press('Home')
+  await expect(selected).toBeFocused()
+  await expect(selected).toHaveText(FIRST_NAME)
+  await selected.press('ArrowLeft')
+  await expect(selected).toHaveText('util.py')
+  await selected.press('Delete')
+  await expect(strip.getByRole('tab')).toHaveCount(11)
+  await expect(selected).toBeFocused()
+  await expect(selected).toHaveAttribute('tabindex', '0')
+  await expect(strip.getByRole('tab', { name: 'util.py', exact: true })).toHaveCount(0)
+})
+
 test('explorer scrolls sideways instead of truncating names and keeps the focused row in view', async ({ page }) => {
   const diagnostics = observeBrowserDiagnostics(page)
   await openOverflowWorkspace(page)
