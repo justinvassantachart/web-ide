@@ -124,6 +124,7 @@ const cacheFixture = {
       `[build] Building ${Object.keys(input.files).filter(path => path.endsWith('.cpp')).join(', ')}…`,
       `\u001b[90m[build] Building ${Object.keys(input.files).filter(path => path.endsWith('.cpp')).join(', ')}…\u001b[0m`,
       'Execution environment ready', '\u001b[1;34mExecution environment ready\u001b[0m',
+      ...sources.map(path => `\u001b[90m[build] Finished building ${path}\u001b[0m`),
     ])
     const stdout = rawStdout.replace(/\r\n/g, '\n').split('\n').filter(line => !progress.has(line)).join('\n')
     return { outcome: observed.result, jobs: observed.jobs, links: observed.links, stdout, rawStdout, stderr: state.stderr.slice(stderrStart) }

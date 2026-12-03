@@ -146,8 +146,10 @@ describe('built-in runtime providers', () => {
     const session = createSession(cppRuntimeProvider)
     const diagnostics = vi.fn()
     const stderr: string[] = []
+    const stdout: string[] = []
     session.events.diagnostic.subscribe(diagnostics)
     session.events.stderr.subscribe((text) => stderr.push(text))
+    session.events.stdout.subscribe((text) => stdout.push(text))
     await session.prepare({ files: { '/workspace/main.cpp': 'invalid' }, mode })
     const running = session.start({ mode })
     await vi.waitFor(() => expect(engine.run).toHaveBeenCalledTimes(1))
@@ -168,6 +170,7 @@ describe('built-in runtime providers', () => {
       message: plain, severity: 'error', phase: 'preparation', mode,
     })
     expect(stderr.join('')).toBe(`${colored}\r\n1 error generated.\r\n`)
+    expect(stdout.join('')).not.toContain('[build] Finished building')
   })
 
   it('recognizes a colored final compiler line without a newline before publishing exit', async () => {
@@ -191,13 +194,17 @@ describe('built-in runtime providers', () => {
     engineCreate.mockResolvedValueOnce(engine)
     const session = createSession(cppRuntimeProvider)
     const diagnostics = vi.fn()
+    const output: string[] = []
     session.events.diagnostic.subscribe(diagnostics)
+    session.events.stdout.subscribe((text) => output.push(text))
     await session.prepare({ files: { '/workspace/main.cpp': 'int main() {}' }, mode: 'run' })
     const running = session.start({ mode: 'run' })
     await vi.waitFor(() => expect(engine.run).toHaveBeenCalledTimes(1))
     engine.stderr.emit('\x1b[1m/main.cpp:1:1: \x1b[35mwarning:\x1b[0m unused variable\n')
     engine.stderr.emit('\x1b[31mapplication error: not a compiler diagnostic\x1b[0m\n')
     engine.stdout.emit('Program started\n')
+    expect(output.at(-2)).toContain('[build] Finished building main.cpp')
+    expect(output.at(-1)).toBe('Program started\r\n')
     engine.stderr.emit('\x1b[1m/main.cpp:1:1: \x1b[31merror:\x1b[0m user text\n')
     engine.complete(1)
     await running
@@ -260,6 +267,8 @@ describe('built-in runtime providers', () => {
     statistics.latest = { operation: 'run', cache: { hits: 1, misses: 1, hit_sources: ['helpers.cpp'] }, compilerModule: { hits: 1 } }
     engine.complete()
     await running
+    expect(output.join('')).toContain('[build] Finished building main.cpp')
+    expect(output.join('')).toContain('[build] Finished building helpers.cpp')
     expect(output.at(-1)).toContain('[build] Cache hits: helpers.cpp (1) · Cache misses: 1 · compiler loaded from cache')
   })
 
