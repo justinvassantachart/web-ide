@@ -36,5 +36,6 @@ export function CanvasView() {
         return () => { unsub(); ro.disconnect() }
     }, [engine])
 
-    return <canvas ref={ref} className="w-full h-full block bg-black" />
+    // The canvas sits on the editor background, so it follows the theme.
+    return <canvas ref={ref} className="w-full h-full block bg-background" />
 }

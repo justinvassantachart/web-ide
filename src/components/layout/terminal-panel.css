@@ -32,20 +32,16 @@
     font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
 }
 
-/* The header is the shared panel title bar (index.css); only the terminal
-   colors differ here so the header follows the terminal's own tokens. */
+/* The header is the shared panel title bar (index.css): a connected tab
+   strip whose selected tab opens into the terminal's own background. */
 .web-ide-terminal-panel .web-ide-panel-title {
-    background: var(--terminal-background);
-    color: var(--terminal-foreground);
+    --tab-surface: var(--terminal-background);
 }
 .web-ide-terminal-panel .web-ide-panel-tab {
     min-width: 0;
     flex-shrink: 1;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-.web-ide-terminal-panel .web-ide-panel-tab[aria-selected="true"]::after {
-    background: var(--terminal-active-border);
 }
 .web-ide-terminal-panel .web-ide-panel-action:hover,
 .web-ide-terminal-reopen:hover {
@@ -66,12 +62,8 @@
 /* VS Code bottom-aligns the fitted row grid; spare pixels stay above it. */
 .web-ide-terminal-body .xterm { position: absolute; bottom: 0; left: 0; right: 0; }
 
-/* The editor/terminal sash uses the terminal's own border color; geometry
+/* The editor/terminal sash is the gutter between the two cards; geometry
    and hover behavior come from `.web-ide-sash` in index.css. */
-.web-ide-terminal-separator.web-ide-sash {
-    background: var(--terminal-border);
-    --color-sash-hover: var(--terminal-active-border);
-}
 .web-ide-editor-terminal:not([data-terminal-state="normal"]) .web-ide-terminal-separator {
     visibility: hidden;
     height: 0;

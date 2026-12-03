@@ -14,6 +14,7 @@ import { cppTestingPlugin, pythonTestingPlugin, testingPlugin } from 'web-ide/te
 import { canvasPlugin, coreWorkbenchPlugin } from 'web-ide/plugins'
 import { ExampleApplication } from './ExampleApplication'
 import { ExecutionSourceProbe } from './ExecutionSourceProbe'
+import { overflowWorkspaceFiles } from './overflow-fixture'
 import {
   LayoutBrowserFixture,
   type LayoutBrowserMode,
@@ -33,6 +34,7 @@ const useExecutionOnlyResource = searchParams.get('resources') === 'execution-on
 const showLifecycleProbe = searchParams.get('lifecycle') === 'probe'
 const showExecutionSourceProbe = searchParams.get('source') === 'probe'
 const showOPFSHierarchyProbe = searchParams.get('workspace-probe') === 'opfs-hierarchy'
+const showOverflowProbe = searchParams.get('workspace-probe') === 'overflow'
 const layoutMode = searchParams.get('layout') as LayoutBrowserMode | null
 
 const buildStatusRuntimePlugin: IDEPlugin = {
@@ -110,6 +112,8 @@ const configuration: WebIDEConfiguration = useCppRuntime
 
 const initialFiles: WorkspaceFiles = showOPFSHierarchyProbe
   ? { '/workspace/node/child.cpp': 'initial child\n' }
+  : showOverflowProbe
+    ? overflowWorkspaceFiles
   : useCppRuntime
     ? {
       ...(showBuildStatusFixture ? {
@@ -204,6 +208,8 @@ const initialFiles: WorkspaceFiles = showOPFSHierarchyProbe
 
 const workspaceId = showOPFSHierarchyProbe
   ? 'browser-opfs-hierarchy-v1'
+  : showOverflowProbe
+    ? 'basic-example-overflow-v1'
   : useCppRuntime
     ? showBuildStatusFixture ? 'basic-example-cpp-build-status-v1'
       : showCppReferenceGraph ? 'basic-example-cpp-reference-graph-v1'
@@ -288,7 +294,7 @@ createRoot(document.getElementById('root')!).render(
             host={host}
             lifecycleEvents={lifecycleEvents}
             showLifecycleProbe={showLifecycleProbe}
-            exposeWorkspaceProbe={showOPFSHierarchyProbe || showExecutionSourceProbe || showImageWorkspaceProbe}
+            exposeWorkspaceProbe={showOPFSHierarchyProbe || showExecutionSourceProbe || showImageWorkspaceProbe || showOverflowProbe}
           />
         )}
   </StrictMode>,
