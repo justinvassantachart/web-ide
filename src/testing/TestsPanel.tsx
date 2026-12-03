@@ -66,7 +66,7 @@ export function TestsPanel({ source }: Pick<IDEPanelServices, 'source'>) {
       {snapshot.error && <div role="alert" className="text-red-400">{snapshot.error}</div>}
     </div>
     <div className="flex-1 min-h-0 overflow-y-auto py-1">
-      {!snapshot.tests.length && !busy && <div className="px-3 py-3 text-xs text-muted-foreground">{controller ? 'No tests discovered.' : 'Loading test support…'} {provider?.help?.message}{provider?.help?.examples?.map((example, index) => <pre key={index} className="mt-2 whitespace-pre-wrap">{example.code}</pre>)}</div>}
+      {!snapshot.tests.length && !busy && <div className="px-3 py-3 text-xs text-muted-foreground">{controller ? 'No tests available.' : 'Loading test support…'} {provider?.help?.message}{provider?.help?.examples?.map((example, index) => <pre key={index} className="mt-2 whitespace-pre-wrap">{example.code}</pre>)}</div>}
       {displayedTests.map((test, index) => {
         const event = results.get(test.id)
         const terminal = event && terminalTypes.has(event.type) ? event as Extract<TestReportEventPayloadV2, { type: 'test_passed' | 'test_failed' | 'test_skipped' | 'test_errored' }> : undefined
