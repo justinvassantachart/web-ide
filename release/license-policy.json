@@ -29,6 +29,18 @@
       ]
     },
     {
+      "name": "Microsoft Visual Studio Code browser file upload",
+      "version": "078aaa32a05f12922611cbbfc86f57834fffd3b5",
+      "license": "MIT",
+      "repository": "https://github.com/microsoft/vscode",
+      "sourcePaths": [
+        "src/web-ide/core/browser-file-upload.ts"
+      ],
+      "licenseTextPaths": [
+        "release/licenses/VSCode-0725862-LICENSE.txt"
+      ]
+    },
+    {
       "name": "Microsoft Visual Studio Code theme defaults",
       "version": "072586267e68ece9a47aa43f8c108e0dcbf44622",
       "license": "MIT",

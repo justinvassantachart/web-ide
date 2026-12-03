@@ -127,6 +127,7 @@ function WebIDEWorkspaceMount({
   workbenchInstance.workspace.setLocalMutationPolicy(
     host?.workspace?.readOnly === true,
     host?.workspace?.mutationPolicy,
+    host?.workspace?.allowFileCreation,
   )
   const instanceController = useMemo(
     () => createWebIDEInstanceController(workbenchInstance, panelLayoutController),

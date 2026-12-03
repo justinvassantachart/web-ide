@@ -11,6 +11,7 @@ import {
 import { useWebIDEHost as useIDEHost } from '@/web-ide/react/host-context'
 import { normalizePublicWorkspacePath } from '@/web-ide/core/workspace-controller'
 import { getFileIconUrl, getFolderIconUrl } from '@/lib/vscode-icons'
+import { useHoverCard } from '@/components/ui/hover-card'
 import './explorer.css'
 import { ImageAssetPreview } from './ImageAssetPreview'
 import { DEFAULT_IMAGE_LIMITS, type WorkspaceAssetRefV1 } from '@/assets/contracts'
@@ -177,13 +178,18 @@ function ContextMenu({
 // ── Tree row ──────────────────────────────────────────────────────
 
 function TreeRow({
-    row, isExpanded, isSelected, isFocused,
-    onClick, onContextMenu, onTwistieClick, renaming, onRenameSubmit, onRenameCancel,
+    row, isExpanded, isSelected, isFocused, isDropTarget, activeGuide,
+    onClick, onContextMenu, onTwistieClick, onHover, onHoverEnd, renaming, onRenameSubmit, onRenameCancel,
 }: {
     row: Row
     isExpanded: boolean
     isSelected: boolean
     isFocused: boolean
+    isDropTarget: boolean
+    /** Index of the indent guide that belongs to the focused item's folder. */
+    activeGuide: number
+    onHover: (element: HTMLElement) => void
+    onHoverEnd: () => void
     onClick: () => void
     onContextMenu: (e: React.MouseEvent) => void
     onTwistieClick: (e: React.MouseEvent) => void
@@ -201,10 +207,14 @@ function TreeRow({
 
     return (
         <div
-            className={`vsx-row${isSelected ? ' selected' : ''}${isFocused ? ' focused' : ''}`}
+            className={`vsx-row${isSelected ? ' selected' : ''}${isFocused ? ' focused' : ''}${isDropTarget ? ' drop-target' : ''}`}
+            data-upload-folder={isDir ? node.path : node.path.slice(0, node.path.lastIndexOf('/'))}
             style={{ paddingLeft }}
             onClick={onClick}
             onContextMenu={onContextMenu}
+            onMouseEnter={(event) => onHover(event.currentTarget)}
+            onMouseMove={(event) => onHover(event.currentTarget)}
+            onMouseLeave={onHoverEnd}
             id={`vsx-${encodeURIComponent(node.path)}`}
             role="treeitem"
             aria-selected={isSelected}
@@ -215,7 +225,7 @@ function TreeRow({
             {depth > 0 && (
                 <span className="vsx-indent">
                     {Array.from({ length: depth }, (_, i) => (
-                        <span key={i} className="vsx-indent-guide" />
+                        <span key={i} className={`vsx-indent-guide${i === activeGuide ? ' active' : ''}`} />
                     ))}
                 </span>
             )}
@@ -276,6 +286,19 @@ export function FileExplorer() {
     const host = useIDEHost()
     const readOnly = host?.workspace?.readOnly === true
 
+    const canCreate = !readOnly && host?.workspace?.allowFileCreation !== false
+    const fileInput = useRef<HTMLInputElement>(null)
+    const uploadFolder = useRef(ROOT)
+    const uploadAbort = useRef<AbortController | undefined>(undefined)
+    const [uploading, setUploading] = useState(false)
+    const [dropFolder, setDropFolder] = useState<string | null>(null)
+    useEffect(() => () => uploadAbort.current?.abort(), [])
+    useEffect(() => {
+        if (!dropFolder || dropFolder === ROOT) return
+        const timer = window.setTimeout(() => expandDir(dropFolder), 600)
+        return () => window.clearTimeout(timer)
+    }, [dropFolder, expandDir])
+
     const treeRef = useRef<HTMLDivElement>(null)
     const [error, setError] = useState<string | null>(null)
     const [deleted, setDeleted] = useState<{ path: string; files: Record<string, string>; assets: readonly WorkspaceAssetRefV1[]; active: string | null } | null>(null)
@@ -292,6 +315,7 @@ export function FileExplorer() {
     const [creating, setCreating] = useState<{ parent: string } | null>(null)
     const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
     const [sectionCollapsed, setSectionCollapsed] = useState(false)
+    const hoverCard = useHoverCard()
 
     const rows = useMemo(
         () => (sectionCollapsed ? [] : flattenVisible(files, expandedDirs)),
@@ -306,6 +330,19 @@ export function FileExplorer() {
         setPrevActiveFile(activeFile)
         if (activeFile) setFocusedPath(activeFile)
     }
+
+    // Reveal the focused row the way VS Code's list does: scroll vertically
+    // by the smallest amount that shows the whole row, and leave the
+    // horizontal offset alone so arrow-key navigation never jumps sideways.
+    useLayoutEffect(() => {
+        const tree = treeRef.current
+        const row = tree?.querySelector<HTMLElement>('.vsx-row.focused')
+        if (!tree || !row) return
+        const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top
+        const bottom = top + row.offsetHeight
+        if (top < 0) tree.scrollTop += top
+        else if (bottom > tree.clientHeight) tree.scrollTop += bottom - tree.clientHeight
+    }, [focusedPath])
 
     // ── Row actions ───────────────────────────────────────────────
 
@@ -356,7 +393,7 @@ export function FileExplorer() {
     }, [host, instance, readOnly, activeFile])
 
     const handleCreate = useCallback((parent: string, name: string) => {
-        if (readOnly) return
+        if (!canCreate) return
         const base = parent || ROOT
         try {
             const newPath = normalizePublicWorkspacePath(`${base}/${name}`)
@@ -374,16 +411,61 @@ export function FileExplorer() {
         if (parent) expandDir(parent)
         setCreating(null)
         treeRef.current?.focus()
-    }, [host, expandDir, instance, readOnly, setActiveFile])
+    }, [host, expandDir, instance, canCreate, setActiveFile])
 
     const startCreate = useCallback((parent: string) => {
-        if (readOnly) return
+        if (!canCreate) return
+        setSectionCollapsed(false)
         if (parent) expandDir(parent)
         setError(null)
         setCreating({ parent })
-    }, [expandDir, readOnly])
+    }, [expandDir, canCreate])
 
     // ── Context menu ──────────────────────────────────────────────
+
+    const upload = async (source: readonly File[] | DataTransfer, folder: string) => {
+        if (!canCreate || uploadAbort.current) return
+        const abort = new AbortController()
+        uploadAbort.current = abort
+        setUploading(true)
+        setError(null)
+        try {
+            const paths = await instance.workspace.uploadFilesLocal(source, folder, abort.signal)
+            if (abort.signal.aborted || !paths.length) return
+            setSectionCollapsed(false)
+            // Reveal the first new file without moving focus away from an open editor.
+            for (let parent = paths[0].slice(0, paths[0].lastIndexOf('/')); parent !== ROOT; parent = parent.slice(0, parent.lastIndexOf('/'))) {
+                expandDir(parent)
+            }
+            setFocusedPath(paths[0])
+            for (const path of paths) host?.events?.emit('file_create', { path, kind: 'file' })
+        } catch (reason) {
+            if (!abort.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not upload files.')
+        } finally {
+            uploadAbort.current = undefined
+            if (!abort.signal.aborted) setUploading(false)
+        }
+    }
+
+    const createItems = (folder: string): MenuItem[] => canCreate ? [
+        { kind: 'item', label: 'New File…', onClick: () => startCreate(folder === ROOT ? '' : folder) },
+        { kind: 'item', label: 'Upload Files…', onClick: () => {
+            uploadFolder.current = folder
+            fileInput.current?.click()
+        } },
+    ] : []
+
+    const destination = (event: React.DragEvent) =>
+        (event.target as Element).closest<HTMLElement>('[data-upload-folder]')?.dataset.uploadFolder ?? ROOT
+
+    const dragOver = (event: React.DragEvent) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        event.stopPropagation()
+        const allowed = canCreate && !uploadAbort.current
+        event.dataTransfer.dropEffect = allowed ? 'copy' : 'none'
+        setDropFolder(allowed ? destination(event) : null)
+    }
 
     const showRowMenu = (e: Pick<React.MouseEvent, 'preventDefault' | 'stopPropagation' | 'clientX' | 'clientY'>, node: VFSNode) => {
         e.preventDefault()
@@ -395,23 +477,21 @@ export function FileExplorer() {
             x: e.clientX,
             y: e.clientY,
             items: [
-                { kind: 'item', label: 'New File…', onClick: () => startCreate(parent) },
-                { kind: 'separator' },
+                ...createItems(parent),
+                ...(canCreate ? [{ kind: 'separator' } as const] : []),
                 { kind: 'item', label: 'Rename…', onClick: () => setRenamingPath(node.path) },
                 { kind: 'item', label: 'Delete', danger: true, onClick: () => handleDelete(node) },
             ],
         })
     }
 
-    const showEmptyAreaMenu = (e: React.MouseEvent) => {
+    const showEmptyAreaMenu = (e: Pick<React.MouseEvent, 'preventDefault' | 'clientX' | 'clientY'>) => {
         e.preventDefault()
-        if (readOnly) return
+        if (!canCreate) return
         setMenu({
             x: e.clientX,
             y: e.clientY,
-            items: [
-                { kind: 'item', label: 'New File…', onClick: () => startCreate('') },
-            ],
+            items: createItems(ROOT),
         })
     }
 
@@ -422,17 +502,18 @@ export function FileExplorer() {
         // create) — otherwise Backspace in the new-file field deletes the
         // currently focused file in the tree.
         if (e.target !== e.currentTarget) return
-        if (rows.length === 0) return
-        if (!focusedPath) { setFocusedPath(rows[0].node.path); e.preventDefault(); return }
         const idx = rows.findIndex((r) => r.node.path === focusedPath)
-        if (idx === -1) return
         const row = rows[idx]
-
         if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
             const bounds = e.currentTarget.querySelector('.vsx-row.selected')?.getBoundingClientRect() ?? e.currentTarget.getBoundingClientRect()
-            showRowMenu({ preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation(), clientX: bounds.left + 20, clientY: bounds.top + 20 }, row.node)
+            const anchor = { preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation(), clientX: bounds.left + 20, clientY: bounds.top + 20 }
+            if (row) showRowMenu(anchor, row.node)
+            else showEmptyAreaMenu(anchor)
             return
         }
+        if (rows.length === 0) return
+        if (!focusedPath) { setFocusedPath(rows[0].node.path); e.preventDefault(); return }
+        if (!row) return
         switch (e.key) {
             case 'Home':
                 e.preventDefault(); setFocusedPath(rows[0].node.path); break
@@ -487,7 +568,7 @@ export function FileExplorer() {
     // ── Render rows + interleave the inline-create stub at the right depth ──
 
     const renderedRows: ReactNode[] = []
-    if (!readOnly && !sectionCollapsed && creating?.parent === '') {
+    if (canCreate && !sectionCollapsed && creating?.parent === '') {
         renderedRows.push(
             <InlineCreateRow
                 key="__create_root"
@@ -497,10 +578,19 @@ export function FileExplorer() {
             />
         )
     }
+    // VS Code brightens the indent guide of the folder that holds the focused
+    // item: the folder itself when it is open, otherwise its parent.
+    const focusedRow = focusedPath ? rows.find((row) => row.node.path === focusedPath) : undefined
+    const activeGuideFolder = !focusedRow ? undefined
+        : focusedRow.node.isDirectory && expandedDirs.has(focusedRow.node.path) ? focusedRow.node.path
+        : focusedRow.node.path.substring(0, focusedRow.node.path.lastIndexOf('/'))
+    const activeGuideDepth = activeGuideFolder === undefined || activeGuideFolder === ROOT ? -1
+        : activeGuideFolder.slice(ROOT.length + 1).split('/').length - 1
     for (const row of rows) {
         const expanded = expandedDirs.has(row.node.path)
         const renaming = renamingPath === row.node.path
         const isSelected = focusedPath === row.node.path
+        const inActiveFolder = activeGuideDepth >= 0 && row.node.path.startsWith(`${activeGuideFolder}/`)
         renderedRows.push(
             <TreeRow
                 key={row.node.path}
@@ -508,6 +598,15 @@ export function FileExplorer() {
                 isExpanded={expanded}
                 isSelected={isSelected}
                 isFocused={isSelected}
+                isDropTarget={!!dropFolder && dropFolder !== ROOT && (row.node.path === dropFolder || row.node.path.startsWith(dropFolder + '/'))}
+                activeGuide={inActiveFolder ? activeGuideDepth : -1}
+                onHover={(element) => hoverCard.show({
+                    element,
+                    text: row.node.path.replace(`${ROOT}/`, ''),
+                    placement: 'right',
+                    boundary: treeRef.current,
+                })}
+                onHoverEnd={hoverCard.hide}
                 onClick={() => openOrToggle(row.node)}
                 onTwistieClick={(e) => {
                     e.stopPropagation()
@@ -521,7 +620,7 @@ export function FileExplorer() {
             />
         )
         if (
-            !readOnly && creating &&
+            canCreate && creating &&
             row.node.isDirectory &&
             expanded &&
             creating.parent === row.node.path
@@ -538,9 +637,24 @@ export function FileExplorer() {
     }
 
     return (
-        <div className="vscode-explorer">
+        <div className="vscode-explorer" onDragEnter={dragOver} onDragOver={dragOver}
+            onDragLeave={event => {
+                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropFolder(null)
+            }}
+            onDrop={event => {
+                if (!event.dataTransfer.types.includes('Files')) return
+                event.preventDefault()
+                event.stopPropagation()
+                setDropFolder(null)
+                void upload(event.dataTransfer, destination(event))
+            }}>
+            <input type="file" hidden multiple aria-label="Upload workspace files" ref={fileInput} onChange={event => {
+                const selected = Array.from(event.currentTarget.files ?? [])
+                event.currentTarget.value = ''
+                if (selected.length) void upload(selected, uploadFolder.current)
+            }} />
             {previewPath && <ImageAssetPreview key={previewPath} path={previewPath} workspace={instance.workspace} onClose={() => { setPreviewPath(undefined); treeRef.current?.focus() }} />}
-            <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => {
+            <input ref={imageInput} type="file" aria-label="Choose image to import" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
                 if (!file) return
@@ -562,8 +676,13 @@ export function FileExplorer() {
                 <span className="vsx-titlebar-label">Explorer</span>
             </div>
 
-            <div className="vsx-section-header">
+            <div className="vsx-section-header" onContextMenu={showEmptyAreaMenu}>
                 <button type="button" className="vsx-section-toggle" aria-expanded={!sectionCollapsed}
+                    onKeyDown={event => {
+                        if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+                        const bounds = event.currentTarget.getBoundingClientRect()
+                        showEmptyAreaMenu({ preventDefault: () => event.preventDefault(), clientX: bounds.left + 20, clientY: bounds.bottom })
+                    }}
                     onClick={() => setSectionCollapsed((v) => !v)}>
                 <span className={`vsx-section-twistie${sectionCollapsed ? ' collapsed' : ''}`}>
                     <Codicon name="chevron-down" />
@@ -571,7 +690,7 @@ export function FileExplorer() {
                 <span className="vsx-section-title">{WORKSPACE_LABEL}</span>
                 </button>
                 <span className="vsx-section-actions" onClick={(e) => e.stopPropagation()}>
-                    {!readOnly && (
+                    {canCreate && (
                         <>
                             {host?.workspace?.initialDocument && host.workspace.assets && host.workspace.assets.capabilities?.import !== false && <button type="button" className="vsx-action-btn" title="Import Image…" aria-label="Import image" disabled={importing} onClick={() => imageInput.current?.click()}><Codicon name="file-media" /></button>}
                             <button
@@ -597,6 +716,7 @@ export function FileExplorer() {
             </div>
 
             {error && <div className="vsx-feedback" role="alert">{error}<button type="button" aria-label="Dismiss file error" onClick={() => setError(null)}>×</button></div>}
+            {uploading && <div className="vsx-feedback" role="status">Uploading files…</div>}
             {importing && <div className="vsx-feedback" role="status"><progress aria-label="Image import progress" />{importStage}<button type="button" onClick={() => importAbort.current?.abort()}>Cancel import</button></div>}
             {deleted && <div className="vsx-feedback" role="status">Deleted {deleted.path.split('/').pop()}.
                 <button type="button" disabled={restoring} onClick={() => {
@@ -618,7 +738,7 @@ export function FileExplorer() {
             </div>}
             <div
                 ref={treeRef}
-                className="vsx-tree"
+                className={`vsx-tree${dropFolder === ROOT ? ' drop-target' : ''}`}
                 tabIndex={0}
                 onKeyDown={onKeyDown}
                 onContextMenu={showEmptyAreaMenu}
@@ -626,12 +746,17 @@ export function FileExplorer() {
                 aria-label="Workspace files"
                 aria-activedescendant={focusedPath ? `vsx-${encodeURIComponent(focusedPath)}` : undefined}
             >
-                {renderedRows}
+                {/* Sized to the widest row so every row, and its hover and
+                    selection background, spans the full scrollable width. */}
+                <div className="vsx-tree-rows" role="none">
+                    {renderedRows}
+                </div>
                 {!sectionCollapsed && rows.length === 0 && !creating && (
                     <div className="vsx-empty">No files</div>
                 )}
             </div>
 
+            {hoverCard.node}
             {menu && (
                 <ContextMenu
                     x={menu.x}

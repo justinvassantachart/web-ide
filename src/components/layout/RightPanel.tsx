@@ -76,9 +76,9 @@ export function RightPanel() {
     }
 
     return (
-        <div className="flex flex-col h-full min-w-0 bg-[var(--color-chrome)]" data-web-ide-region="panel-content">
-            {/* VS Code's panel title bar: 35px, 11px uppercase tabs with a 1px
-                `panelTitle.activeBorder` underline (index.css `.web-ide-panel-*`). */}
+        <div className="web-ide-card flex flex-col h-full min-w-0" data-web-ide-region="panel-content">
+            {/* VS Code's Modern UI panel title: a 32px connected tab strip whose
+                selected tab opens into the panel (index.css `.web-ide-panel-*`). */}
             <div className="web-ide-panel-title">
                 <div
                     className="web-ide-panel-tabs"

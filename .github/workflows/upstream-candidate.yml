@@ -25,6 +25,8 @@ jobs:
       - name: Verify official upstream package and runtime downloads
         run: node scripts/release/check-upstream-pin.mjs --downloads
       - run: npx playwright install --with-deps chromium webkit
+      - name: Verify editor scrolling, keyboard access and Explorer file uploads
+        run: npx playwright test --config playwright.explorer.config.ts
       - run: npm run lint && npm run typecheck && npm test
       - run: npm run build && npm run test:upstream:consumer
       - run: npm run test:upstream

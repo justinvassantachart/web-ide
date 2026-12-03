@@ -2,6 +2,7 @@ import { Volume } from 'memfs'
 import type { StoreApi } from 'zustand/vanilla'
 import type { DebugState } from '@/store/debug-store'
 import type { EditorState } from '@/store/editor-store'
+import { readBrowserUpload, validateUploadSize } from './browser-file-upload'
 import type { FilesState, VFSNode } from '@/store/files-store'
 import type { WorkspaceFiles } from '../contracts/host'
 import type { WorkspaceAssetPort, WorkspaceAssetRefV1, WorkspaceDocumentV2 } from '../../assets/contracts'
@@ -256,6 +257,7 @@ export class WorkspaceController {
   private projectId = ''
   private ephemeral = true
   private readOnly = false
+  private allowFileCreation = true
   private mutationPolicy: WorkspaceMutationPolicy | undefined
   private disposed = false
   private readonly listeners = new Set<(change: WorkspaceChangeV1) => void>()
@@ -285,9 +287,10 @@ export class WorkspaceController {
     return this.revisionValue
   }
 
-  setLocalMutationPolicy(readOnly: boolean, policy?: WorkspaceMutationPolicy): void {
+  setLocalMutationPolicy(readOnly: boolean, policy?: WorkspaceMutationPolicy, allowFileCreation = true): void {
     this.readOnly = readOnly
     this.mutationPolicy = policy
+    this.allowFileCreation = allowFileCreation
   }
 
   toMonacoUri(path: string): string {
@@ -472,6 +475,24 @@ export class WorkspaceController {
     const normalizedText = normalizeWorkspaceText(text)
     if (this.fileExists(normalizedPath) && this.readFile(normalizedPath) === normalizedText) return undefined
     return this.applyLocal([{ op: 'write', path: normalizedPath, text: normalizedText }])
+  }
+
+  async uploadFilesLocal(source: readonly File[] | DataTransfer, targetFolder = '/workspace', signal?: AbortSignal): Promise<readonly string[]> {
+    this.assertLive()
+    const generation = this.initializationGeneration
+    const folder = targetFolder === '/workspace' ? targetFolder : normalizePublicWorkspacePath(targetFolder)
+    const files = await readBrowserUpload(source, folder, signal)
+    signal?.throwIfAborted()
+    this.assertLifecycleGeneration(generation)
+    if (!this.volume.existsSync(folder) || !this.volume.statSync(folder).isDirectory()) {
+      throw new Error(`Upload destination ${folder} is no longer a folder.`)
+    }
+    const paths = Object.keys(files)
+    if (paths.length) {
+      validateUploadSize(this.snapshot(), files)
+      this.applyLocal(paths.map(path => ({ op: 'create', path, text: files[path] })))
+    }
+    return paths
   }
 
   createFileLocal(path: string, text = ''): WorkspaceChangeV1 {
@@ -908,7 +929,7 @@ export class WorkspaceController {
   }
 
   private assertLocalAllowed(request: WorkspaceMutationRequest): void {
-    if (this.readOnly || (request.kind === 'delete' && this.isAsset(request.path) && this.assetPort?.capabilities?.delete === false) || this.mutationPolicy?.(request) === false) {
+    if (this.readOnly || (request.kind === 'create' && !this.allowFileCreation) || (request.kind === 'delete' && this.isAsset(request.path) && this.assetPort?.capabilities?.delete === false) || this.mutationPolicy?.(request) === false) {
       throw new WorkspaceTransactionError('permission_denied', `local ${request.kind} is not permitted for ${request.path}`)
     }
   }
