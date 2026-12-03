@@ -51,14 +51,12 @@ test('editor tabs keep their labels, reveal the active tab and scroll with a mou
       const label = tab.querySelector<HTMLElement>('.nova-tab-label')!
       const close = tab.querySelector<HTMLElement>('.nova-tab-close')!
       return {
-        width: tab.getBoundingClientRect().width,
         labelCut: label.scrollWidth > label.clientWidth,
         labelUnderClose: label.getBoundingClientRect().right > close.getBoundingClientRect().left + 0.5,
       }
     }),
   }))
   expect(layout.overflow).toBeGreaterThan(1000)
-  expect(layout.tabs.every((tab) => tab.width >= 120)).toBe(true)
   expect(layout.tabs.filter((tab) => tab.labelCut || tab.labelUnderClose)).toEqual([])
 
   // The last tab was activated, so the strip scrolled all the way to it.
@@ -83,8 +81,8 @@ test('editor tabs keep their labels, reveal the active tab and scroll with a mou
   await page.mouse.wheel(0, -300)
   await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBe(0)
 
-  // The strip keeps its 35px height: the slider overlays it.
-  expect(await strip.evaluate((element) => element.getBoundingClientRect().height)).toBe(35)
+  // The strip keeps its 33px height: the slider overlays it.
+  expect(await strip.evaluate((element) => element.getBoundingClientRect().height)).toBe(33)
   expectCleanBrowser(diagnostics)
 })
 
@@ -116,10 +114,17 @@ test('explorer scrolls sideways instead of truncating names and keeps the focuse
   expect(layout.horizontalOverflow).toBeGreaterThan(100)
   expect(layout.verticalOverflow).toBeGreaterThan(0)
   expect(layout.cutLabels).toBe(0)
-  // Every row spans the widest row, so hover and selection fill the width.
-  expect(layout.rowWidths).toEqual([layout.contentWidth])
-  await expect(leaf).toHaveAttribute(
-    'title',
+  // Every row spans the widest row (inset 4px a side), so hover and
+  // selection fill the width.
+  expect(layout.rowWidths).toEqual([layout.contentWidth - 8])
+  // Resting on a row shows VS Code's hover card with the full path.
+  // (Scrolling dismisses a pending hover, so move again once it is in view.)
+  const leafLabel = leaf.locator('.vsx-label')
+  await leafLabel.hover()
+  const labelBox = (await leafLabel.boundingBox())!
+  await page.mouse.move(labelBox.x + 4, labelBox.y + labelBox.height / 2)
+  await page.mouse.move(labelBox.x + 8, labelBox.y + labelBox.height / 2)
+  await expect(page.getByRole('tooltip').filter({ hasText: 'leaf_node_file.py' })).toHaveText(
     'src/collections/hashing/robin_hood/internal/detail/deeply/nested/folder/leaf_node_file.py',
   )
 

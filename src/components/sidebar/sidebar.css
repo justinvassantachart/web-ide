@@ -1,31 +1,40 @@
-/* VS Code Activity Bar + Sidebar — pixel-faithful port.
+/* VS Code Activity Bar + Sidebar — port of the 1.148 Modern UI.
    Token values lifted from microsoft/vscode:
      - extensions/theme-defaults/themes/dark_modern.json
      - extensions/theme-defaults/themes/light_modern.json
+     - src/vs/workbench/contrib/modernUI/browser/media/activityBar.css
      - src/vs/platform/theme/common/colors/*.ts
    All structural rules are theme-agnostic — only the color tokens swap
    on [data-theme]. */
 
-/* ── Activity bar (48px vertical icon strip) ─────────────────────── */
+/* ── Activity bar ─────────────────────────────────────────────────
+   Modern UI: a 44px card joined to the side bar's left edge (8px radius on
+   its outer corners, 1px `modernActivityBar.border`). Items are 36px with
+   8px between them; the selected item is a 32px rounded
+   `activityBar.activeBackground` fill instead of the old 2px edge bar. */
 
 .nova-activitybar {
     --ab-bg: #181818;
-    --ab-border: #2b2b2b;
+    --ab-border: #252526;
     --ab-fg: #d7d7d7;            /* activityBar.foreground */
     --ab-inactive-fg: #868686;   /* activityBar.inactiveForeground */
-    --ab-hover-bg: rgba(255, 255, 255, 0.06);
+    --ab-hover-bg: rgba(255, 255, 255, 0.07);
     --ab-active-border: #0078d4;
     --ab-tooltip-bg: #252526;
     --ab-tooltip-fg: #cccccc;
     --ab-tooltip-border: #454545;
 
+    --ab-active-bg: rgba(255, 255, 255, 0.13);     /* activityBar.activeBackground */
+    --ab-active-fg: #cccccc;     /* modernActivityBarItem.activeForeground */
+
     display: flex;
     flex-direction: column;
-    width: 48px;
+    width: 44px;
     height: 100%;
     flex-shrink: 0;
     background: var(--ab-bg);
-    border-right: 1px solid var(--ab-border);
+    border: 1px solid var(--ab-border);
+    border-radius: 8px 0 0 8px;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -34,11 +43,18 @@
     --ab-border: #e5e5e5;
     --ab-fg: #1f1f1f;
     --ab-inactive-fg: #616161;
-    --ab-hover-bg: rgba(0, 0, 0, 0.06);
+    --ab-hover-bg: #f2f2f2;
     --ab-active-border: #005fb8;
     --ab-tooltip-bg: #ffffff;
     --ab-tooltip-fg: #1f1f1f;
     --ab-tooltip-border: #cecece;
+    --ab-active-bg: #e4e6f1;
+    --ab-active-fg: #3b3b3b;
+}
+/* With the side bar closed the activity bar is a card of its own. */
+.web-ide-workbench-body:not(:has([data-web-ide-region="sidebar-column"])) > .nova-activitybar {
+    border-radius: 8px;
+    margin-right: 4px;
 }
 
 .nova-ab-section {
@@ -49,10 +65,18 @@
     margin-top: auto;
 }
 
+.nova-ab-section {
+    padding-top: 4px;
+}
+.nova-ab-section.bottom {
+    padding: 0 0 4px;
+}
 .nova-ab-btn {
     position: relative;
-    width: 48px;
-    height: 48px;
+    z-index: 0;
+    width: 100%;
+    height: 36px;
+    margin-top: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -62,24 +86,41 @@
     cursor: pointer;
     padding: 0;
 }
+.nova-ab-btn + .nova-ab-btn {
+    margin-top: 8px;
+}
 .nova-ab-btn .codicon {
     font-size: 24px;
 }
+/* The 32px rounded fill behind a hovered or selected item. */
+.nova-ab-btn::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 2px;
+    left: 50%;
+    width: 32px;
+    height: 32px;
+    transform: translateX(-50%);
+    border-radius: 4px;
+    background: transparent;
+}
 .nova-ab-btn:hover {
     color: var(--ab-fg);
+}
+.nova-ab-btn:hover::before {
     background: var(--ab-hover-bg);
 }
 .nova-ab-btn.active {
-    color: var(--ab-fg);
+    color: var(--ab-active-fg);
 }
 .nova-ab-btn.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--ab-active-border);
+    background: var(--ab-active-bg);
+}
+.nova-ab-btn:focus-visible {
+    outline: 1px solid var(--color-focus-outline);
+    outline-offset: -3px;
+    border-radius: 6px;
 }
 
 .nova-ab-tooltip {
@@ -110,14 +151,18 @@
 .nova-sidebar {
     --sb-bg: #181818;
     --sb-fg: #cccccc;
-    --sb-border: #2b2b2b;
+    --sb-border: #252526;
 
     display: flex;
     flex-direction: column;
     height: 100%;
     background: var(--sb-bg);
     color: var(--sb-fg);
-    border-right: 1px solid var(--sb-border);
+    /* The right half of the activity bar + side bar card. */
+    border: 1px solid var(--sb-border);
+    border-left-color: transparent;
+    border-radius: 0 8px 8px 0;
+    overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Ubuntu', 'Droid Sans', sans-serif;
     font-size: 13px;
 }
@@ -127,22 +172,23 @@
     --sb-border: #e5e5e5;
 }
 
-/* Shared titlebar — 35px caps strip used by every view. The view supplies
-   the label + optional right-side actions. */
+/* Shared titlebar — the 32px strip used by every view (Modern UI: 12px
+   semibold, capitalised rather than all caps). The view supplies the label
+   + optional right-side actions. */
 .nova-view-titlebar {
     display: flex;
     align-items: center;
-    height: 35px;
-    padding: 0 8px 0 20px;
+    height: 32px;
+    padding: 0 4px 0 12px;
     flex-shrink: 0;
     color: var(--sb-fg);
 }
 .nova-view-titlebar-label {
     flex: 1;
-    font-size: 11px;
-    font-weight: 400;
+    font-size: 12px;
+    font-weight: 600;
     letter-spacing: 0;
-    text-transform: uppercase;
+    text-transform: capitalize;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -175,7 +221,7 @@
     background: var(--pop-bg);
     color: var(--pop-fg);
     border: 1px solid var(--pop-border);
-    border-radius: 5px;
+    border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
     padding: 4px 0;
     z-index: 1100;

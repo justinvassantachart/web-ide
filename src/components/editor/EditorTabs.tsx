@@ -17,6 +17,7 @@ import {
 } from '@/web-ide/react/workbench-instance-context'
 import { getFileIconUrl } from '@/lib/vscode-icons'
 import { Codicon } from '@/components/ui/codicon'
+import { useHoverCard } from '@/components/ui/hover-card'
 
 /** VS Code never draws a scrollbar slider shorter than this. */
 const MIN_SLIDER_WIDTH = 20
@@ -58,6 +59,12 @@ function EditorTabStrip() {
     const container = useRef<HTMLDivElement>(null)
     const strip = useRef<HTMLDivElement>(null)
     const [geometry, setGeometry] = useState(EMPTY_GEOMETRY)
+    const hoverCard = useHoverCard()
+    const showTabHover = (element: Element, path: string) => hoverCard.show({
+        element,
+        text: path.replace('/workspace/', ''),
+        placement: 'below',
+    })
 
     const measure = useCallback(() => {
         const element = strip.current
@@ -169,8 +176,10 @@ function EditorTabStrip() {
                             key={path}
                             role="tab"
                             aria-selected={active}
-                            title={path.replace('/workspace/', '')}
                             className={`nova-tab${active ? ' active' : ''}`}
+                            onMouseEnter={(event) => showTabHover(event.currentTarget, path)}
+                            onMouseMove={(event) => showTabHover(event.currentTarget, path)}
+                            onMouseLeave={hoverCard.hide}
                             onClick={() => {
                                 if (!active) setActiveFile(path, workspace.readFile(path) ?? '')
                             }}
@@ -195,6 +204,7 @@ function EditorTabStrip() {
                     )
                 })}
             </div>
+            {hoverCard.node}
             {overflowing && (
                 <div className="nova-tab-scrollbar" aria-hidden="true">
                     <div

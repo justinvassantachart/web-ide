@@ -1,8 +1,8 @@
-/* VS Code Modern file explorer — pixel-faithful port.
+/* VS Code file explorer — port of the 1.148 Modern UI.
    All tokens scoped to .vscode-explorer so this drop doesn't leak into the
-   rest of nova until we want it to. Dark values lifted from
-   microsoft/vscode/extensions/theme-defaults/themes/dark_modern.json; light
-   overrides from light_modern.json (under [data-theme="light"]). */
+   rest of nova until we want it to. Dark values are Dark Modern
+   (microsoft/vscode/extensions/theme-defaults/themes/dark_modern.json);
+   light overrides are Light Modern (under [data-theme="light"]). */
 
 .vscode-explorer {
     /* Surfaces */
@@ -67,29 +67,32 @@
 .vsx-titlebar {
     display: flex;
     align-items: center;
-    height: 35px;
-    padding: 0 20px;
+    height: 32px;
+    padding: 0 4px 0 12px;
     flex-shrink: 0;
 }
 .vsx-titlebar-label {
-    font-size: 11px;
-    font-weight: 400;
+    font-size: 12px;
+    font-weight: 600;
     letter-spacing: 0;
-    text-transform: uppercase;
+    text-transform: capitalize;
     color: var(--vsx-sideBar-foreground);
     flex: 1;
 }
 
 /* ── Section header (collapsible folder section) ─────────────────── */
 
+/* Modern UI pane header: 28px, inset 4px with a 4px radius, no divider
+   above the first section, 12px semibold capitalised title. */
 .vsx-section-header {
     display: flex;
     align-items: center;
-    height: 22px;
-    padding: 0 16px 0 8px;
+    height: 28px;
+    margin: 0 4px;
+    padding: 0 0 0 4px;
+    border-radius: 4px;
     background: var(--vsx-sideBarSectionHeader-background);
     color: var(--vsx-sideBarSectionHeader-foreground);
-    border-top: 1px solid var(--vsx-sideBarSectionHeader-border);
     cursor: pointer;
     flex-shrink: 0;
     position: relative;
@@ -98,6 +101,7 @@
     opacity: 1;
 }
 .vsx-section-twistie {
+    margin: 0 2px;
     width: 16px;
     font-size: 16px;
     color: var(--vsx-icon-foreground);
@@ -111,12 +115,13 @@
     transform: rotate(-90deg);
 }
 .vsx-section-title {
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
     letter-spacing: 0;
-    text-transform: uppercase;
+    text-transform: capitalize;
     color: var(--vsx-sideBarSectionHeader-foreground);
-    margin-left: 4px;
+    margin-left: 0;
+    text-align: left;
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -139,7 +144,7 @@
     border: 0;
     color: var(--vsx-icon-foreground);
     cursor: pointer;
-    border-radius: 5px;
+    border-radius: 4px;
     padding: 0;
 }
 .vsx-action-btn:hover {
@@ -164,8 +169,8 @@
     min-height: 0;
 }
 .vsx-tree::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
 }
 .vsx-tree::-webkit-scrollbar-track,
 .vsx-tree::-webkit-scrollbar-corner {
@@ -173,14 +178,17 @@
 }
 .vsx-tree::-webkit-scrollbar-thumb {
     background: var(--vsx-scrollbar-thumb);
+    border-radius: 4px;
 }
 .vsx-tree::-webkit-scrollbar-thumb:hover {
     background: var(--vsx-scrollbar-thumb-hover);
 }
-/* As wide as the widest row, and never narrower than the tree itself. */
+/* As wide as the widest row, and never narrower than the tree itself.
+   Modern UI insets every row 4px from the pane edges. */
 .vsx-tree-rows {
     width: max-content;
     min-width: 100%;
+    padding: 0 4px;
 }
 
 .vsx-row {
@@ -192,6 +200,7 @@
     padding-right: 12px;
     cursor: pointer;
     color: var(--vsx-sideBar-foreground);
+    border-radius: 4px;
     outline: 1px solid transparent;
     outline-offset: -1px;
 }
@@ -223,14 +232,20 @@
     display: flex;
     pointer-events: none;
 }
+/* VS Code only draws indent guides while the pointer is over the tree
+   (`workbench.tree.renderIndentGuides: onHover`): every guide fades in at the
+   inactive stroke, and the guide of the focused item's folder is brighter. */
 .vsx-indent-guide {
     display: inline-block;
     width: 8px;
     height: 100%;
-    border-left: 1px solid var(--vsx-tree-inactiveIndentGuidesStroke);
+    border-left: 1px solid transparent;
+    transition: border-color 0.1s linear;
 }
-.vsx-row:hover .vsx-indent-guide,
-.vsx-row.selected .vsx-indent-guide {
+.vsx-tree:hover .vsx-indent-guide {
+    border-left-color: var(--vsx-tree-inactiveIndentGuidesStroke);
+}
+.vsx-tree:hover .vsx-indent-guide.active {
     border-left-color: var(--vsx-tree-indentGuidesStroke);
 }
 
@@ -301,8 +316,8 @@
     background: var(--vsx-menu-background);
     color: var(--vsx-menu-foreground);
     border: 1px solid var(--vsx-menu-border);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    border-radius: 5px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+    border-radius: 8px;
     z-index: 1000;
     font-size: 13px;
 }
@@ -310,7 +325,9 @@
     display: flex;
     align-items: center;
     height: 22px;
-    padding: 0 26px 0 22px;
+    margin: 0 4px;
+    border-radius: 4px;
+    padding: 0 22px 0 18px;
     cursor: pointer;
     color: var(--vsx-menu-foreground);
     position: relative;
@@ -381,7 +398,7 @@
     --vsx-menu-danger-hover: #d13438;
 }
 
-.vsx-menu-item { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; min-height: 28px; }
+.vsx-menu-item { width: calc(100% - 8px); border: 0; background: transparent; font: inherit; text-align: left; min-height: 28px; }
 .vsx-menu-item:focus-visible { outline: 1px solid var(--vsx-focusBorder); outline-offset: -2px; background: var(--vsx-menu-selectionBackground); color: white; }
 .vsx-section-toggle { display: flex; align-items: center; min-width: 0; flex: 1; min-height: 28px; cursor: pointer; }
 .vsx-section-toggle:focus-visible { outline: 1px solid var(--vsx-focusBorder); }
