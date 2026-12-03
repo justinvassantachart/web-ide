@@ -154,17 +154,21 @@
 
 /* ── Tree (monaco-list-row equivalent) ───────────────────────────── */
 
+/* Scrolls on both axes, matching VS Code with
+   `workbench.list.horizontalScrolling` on: names are never truncated, and a
+   long name or a deep folder is reached by scrolling sideways instead. */
 .vsx-tree {
     flex: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: auto;
     position: relative;
     min-height: 0;
 }
 .vsx-tree::-webkit-scrollbar {
     width: 10px;
+    height: 10px;
 }
-.vsx-tree::-webkit-scrollbar-track {
+.vsx-tree::-webkit-scrollbar-track,
+.vsx-tree::-webkit-scrollbar-corner {
     background: transparent;
 }
 .vsx-tree::-webkit-scrollbar-thumb {
@@ -172,6 +176,11 @@
 }
 .vsx-tree::-webkit-scrollbar-thumb:hover {
     background: var(--vsx-scrollbar-thumb-hover);
+}
+/* As wide as the widest row, and never narrower than the tree itself. */
+.vsx-tree-rows {
+    width: max-content;
+    min-width: 100%;
 }
 
 .vsx-row {
@@ -254,9 +263,7 @@
 }
 
 .vsx-label {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: none;
     white-space: nowrap;
     font-size: 13px;
     line-height: 22px;
