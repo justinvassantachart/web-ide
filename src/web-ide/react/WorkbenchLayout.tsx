@@ -86,7 +86,7 @@ export function WorkbenchLayout() {
                 if (next !== undefined) { event.preventDefault(); tabs[next].click(); tabs[next].focus() }
               }}>{label}</button>)}
         </div>}
-        <div className="flex-1 min-h-0 flex">
+        <div className="web-ide-workbench-body flex-1 min-h-0 flex">
           {chromeSidebar && <ActivityBar onSelect={compact ? () => setCompactView('workspace') : undefined} />}
           <ResizablePanelGroup
             orientation="horizontal"

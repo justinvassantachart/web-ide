@@ -98,6 +98,7 @@ export function EditorTerminalPanel() {
                     minSize="25%"
                     collapsible
                     collapsedSize="0%"
+                    className="web-ide-card"
                     data-web-ide-region="editor-content"
                 >
                     <div ref={editor} className="h-full" tabIndex={-1} aria-hidden={mode === 'maximized'} style={{ visibility: mode === 'maximized' ? 'hidden' : undefined }}>
@@ -118,6 +119,7 @@ export function EditorTerminalPanel() {
                     minSize="10%"
                     collapsible
                     collapsedSize="0%"
+                    className="web-ide-card"
                     data-web-ide-region="terminal-content"
                 >
                     <section className="web-ide-terminal-panel" aria-label="Terminal panel" aria-hidden={mode === 'hidden'} style={{ visibility: mode === 'hidden' ? 'hidden' : undefined }}>

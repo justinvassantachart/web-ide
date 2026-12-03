@@ -27,10 +27,10 @@
    them via var(). Note: do NOT add `inline` here — that would inline the
    raw value into every utility, defeating runtime theme swapping.
 
-   Dark values are VS Code's Dark Modern theme
+   Dark values are VS Code's Dark Modern theme as resolved by VS Code 1.148
    (microsoft/vscode/extensions/theme-defaults/themes/dark_modern.json plus
-   the dark_plus/dark_vs tokens it inherits); each token names the VS Code
-   color it stands in for. The sidebar, explorer, activity bar and terminal
+   the dark_plus/dark_vs tokens and registry defaults it inherits); each
+   token names the VS Code color it stands in for. The sidebar, explorer, activity bar and terminal
    keep their own scoped copies of the same values. */
 @theme {
   --color-background: #1f1f1f;            /* editor.background, tab.activeBackground */
@@ -73,6 +73,24 @@
   --color-accent-string: #ce9178;         /* debugTokenExpression.string */
   --color-accent-number: #b5cea8;         /* debugTokenExpression.number */
   --color-accent-type: #4a90e2;           /* debugTokenExpression.type */
+  /* VS Code Modern UI surfaces (modernUI.*, surface.*, modernActivityBar*, list.*). */
+  --color-shell: #181818;
+  --color-rail-border: #252526;
+  --color-rail-active: #ffffff21;
+  --color-rail-active-foreground: #cccccc;
+  --color-tab-strip: #2b2b2b;
+  --color-icon: #cccccc;
+  --color-selection-foreground: #ffffff;
+  --color-row-inactive: #37373d;
+  --color-focus-outline: #0078d4;
+  --color-status-foreground: #cccccc;
+  --color-status-hover: #f1f1f133;
+  --color-status-hover-foreground: #ffffff;
+  --color-menu-selection: #0078d4;
+  --color-menu-separator: #454545;
+  --color-tab-divider: #2b2b2b;
+  --color-surface-border: #252526;         /* surface.border, editor.border, modernPanel.border */
+  --color-widget-border: #454545;          /* editorHoverWidget.border */
 }
 
 .web-ide-root {
@@ -84,7 +102,7 @@
   --color-sash-hover: #0078d4;            /* sash.hoverBorder = focusBorder */
   --color-toolbar-hover: #5a5d5e50;       /* toolbar.hoverBackground */
   --color-toolbar-active: #68696a50;      /* toolbar.activeBackground */
-  --color-tab-active-foreground: #ffffff; /* tab.activeForeground */
+  --color-tab-active-foreground: #cccccc; /* tab.activeForeground */
   --color-button-border: #ffffff1a;       /* button.border */
   --color-button-secondary: transparent;  /* button.secondaryBackground */
   --color-button-secondary-hover: #2b2b2b;
@@ -159,6 +177,24 @@
   --color-debug-icon-blue: #007acc;
   --color-debug-icon-green: #388a34;
   --color-debug-icon-red: #a1260d;
+  /* VS Code Modern UI surfaces (modernUI.*, surface.*, modernActivityBar*, list.*). */
+  --color-shell: #f8f8f8;
+  --color-rail-border: #e5e5e5;
+  --color-rail-active: #e4e6f1;
+  --color-rail-active-foreground: #3b3b3b;
+  --color-tab-strip: #e5e5e5;
+  --color-icon: #3b3b3b;
+  --color-selection-foreground: #000000;
+  --color-row-inactive: #e4e6f1;
+  --color-focus-outline: #005fb8;
+  --color-status-foreground: #3b3b3b;
+  --color-status-hover: #1f1f1f12;
+  --color-status-hover-foreground: #000000;
+  --color-menu-selection: #005fb8;
+  --color-menu-separator: #3b3b3b33;
+  --color-tab-divider: #e5e5e5;
+  --color-surface-border: #e5e5e5;
+  --color-widget-border: #c8c8c8;
 }
 
 .web-ide-root,
@@ -166,9 +202,10 @@
   border-color: var(--color-border);
 }
 
-/* VS Code's workbench font stack (style.css) at its 13px UI size. */
+/* VS Code's workbench font stack (style.css) at its 13px UI size. The root
+   paints `modernUI.shellBackground`: the gutters around the floating cards. */
 .web-ide-root {
-  background: var(--color-background);
+  background: var(--color-shell);
   color: var(--color-foreground);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif;
   font-size: 13px;
@@ -178,16 +215,23 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
+  /* A wheel or trackpad gesture that reaches the end of a list inside the
+     workbench must not carry on into the host page (Safari would rubber-band
+     the whole page, and pull-to-refresh on touch devices). */
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
+}
+.web-ide-root * {
+  overscroll-behavior: contain;
 }
 
 /* ── Scrollbars (VS Code scrollbars.css + scrollbarSlider.*) ──────
-   10px sliders that are invisible until the pointer is over the scrollable
+   8px rounded sliders (Modern UI) that are invisible until the pointer is over the scrollable
    region, then fade in. VS Code also fades them out 800ms after the pointer
    leaves; a plain `:hover` approximation keeps this in CSS only. */
 .web-ide-root ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 .web-ide-root ::-webkit-scrollbar-track,
 .web-ide-root ::-webkit-scrollbar-corner {
@@ -195,6 +239,7 @@
 }
 .web-ide-root ::-webkit-scrollbar-thumb {
   background: transparent;
+  border-radius: 4px;
 }
 .web-ide-root :hover::-webkit-scrollbar-thumb {
   background: var(--color-scrollbar-thumb);
@@ -218,15 +263,16 @@
 .web-ide-sash {
   position: relative;
   flex-shrink: 0;
-  background: var(--color-border);
+  background: transparent;
   outline: none;
 }
+/* Modern UI: the sash is the 4px shell gutter between two floating cards. */
 .web-ide-sash[aria-orientation="vertical"] {
-  width: 1px;
+  width: 4px;
   height: 100%;
 }
 .web-ide-sash[aria-orientation="horizontal"] {
-  height: 1px;
+  height: 4px;
   width: 100%;
 }
 .web-ide-sash::after {
@@ -237,16 +283,18 @@
   transition: background-color 0.1s ease-out;
 }
 .web-ide-sash[aria-orientation="vertical"]::after {
-  top: 0;
-  bottom: 0;
-  left: -1.5px;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
   width: 4px;
+  border-radius: 2px;
 }
 .web-ide-sash[aria-orientation="horizontal"]::after {
-  left: 0;
-  right: 0;
-  top: -1.5px;
+  left: 8px;
+  right: 8px;
+  top: 0;
   height: 4px;
+  border-radius: 2px;
 }
 .web-ide-sash[data-separator="hover"]::after {
   transition-delay: 300ms;
@@ -267,8 +315,7 @@
   height: 35px;                      /* titleBar height */
   padding: 0 8px 0 12px;
   gap: 8px;
-  background: var(--color-chrome);   /* titleBar.activeBackground */
-  border-bottom: 1px solid var(--color-border); /* titleBar.border */
+  background: var(--color-shell);    /* titleBar.activeBackground */
   flex-shrink: 0;
   user-select: none;
 }
@@ -337,29 +384,148 @@
   font-size: 16px;
 }
 
-/* ── Panel title bars (VS Code paneCompositePart.css / panelpart.css) ─
+/* ── Floating cards (VS Code Modern UI, floatingPanels.css) ───────
+   The workbench body is inset 4px from the shell. Each part is a card with
+   an 8px radius and a 1px `surface.border` frame. The frame is an overlay
+   (`::after`) rather than a real border so a connected tab can paint its
+   cap into the frame's top row, exactly as VS Code's tab fill does. */
+.web-ide-workbench-body {
+  padding: 0 4px 4px;
+}
+.web-ide-card {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.web-ide-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 1px solid var(--color-surface-border);
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-web-ide-region="editor-content"].web-ide-card { background: var(--color-background); }
+[data-web-ide-region="terminal-content"].web-ide-card,
+[data-web-ide-region="panel-content"].web-ide-card { background: var(--color-chrome); }
+/* A collapsed card has no frame to draw. */
+.web-ide-editor-terminal[data-terminal-state="hidden"] [data-web-ide-region="terminal-content"]::after,
+.web-ide-editor-terminal[data-terminal-state="maximized"] [data-web-ide-region="editor-content"]::after {
+  display: none;
+}
+
+/* ── Connected tabs (VS Code modernUI connectedEditorTabs.css / connectedPaneTabs.css)
+   Shared geometry for the editor tab strip and the panel title tabs. The
+   strip is `editorGroupHeader.connectedTabsBackground` with a 1px
+   `surface.border` separator along its bottom row. The selected tab is a
+   cap in the surface color below it: 7px convex top corners, a 1px outline,
+   and 7px concave shoulders that curve the outline into the separator, so
+   the tab and its content read as one surface.
+   `--tab-surface` is the color of the content the tab opens into. */
+:is(.web-ide-panel-tab, .nova-tab) {
+  position: relative;
+  z-index: 0;
+}
+:is(.web-ide-panel-tab, .nova-tab)[aria-selected="true"] {
+  z-index: 1;
+}
+:is(.web-ide-panel-tab, .nova-tab)[aria-selected="true"]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -1px;
+  bottom: var(--tab-cap-bottom, 0px);
+  left: 0;
+  right: 0;
+  background: var(--tab-surface);
+  border: 1px solid var(--color-surface-border);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+}
+/* Shoulders: an 8px quarter-circle outline at each bottom corner, with the
+   surface color filling the outside of the curve. The two 1px strips hide
+   the cap's straight side outline below the point where the curve leaves it. */
+:is(.web-ide-panel-tab, .nova-tab)[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -8px;
+  right: -8px;
+  bottom: var(--tab-cap-bottom, 0px);
+  height: 8px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--tab-surface), var(--tab-surface)) left 8px bottom / 1px 7px no-repeat,
+    linear-gradient(var(--tab-surface), var(--tab-surface)) right 8px bottom / 1px 7px no-repeat,
+    radial-gradient(circle at 0 0, transparent 6.5px, var(--color-surface-border) 7px, var(--color-surface-border) 8px, var(--tab-surface) 8.5px) left bottom / 8px 8px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 6.5px, var(--color-surface-border) 7px, var(--color-surface-border) 8px, var(--tab-surface) 8.5px) right bottom / 8px 8px no-repeat;
+}
+/* A cap that meets the card's left frame has no outline or shoulder of its
+   own on that side: the frame paints that edge once. */
+:is(.web-ide-panel-tab, .nova-tab)[aria-selected="true"]:first-child::before {
+  border-left: 0;
+  border-top-left-radius: 0;
+}
+:is(.web-ide-panel-tab, .nova-tab)[aria-selected="true"]:first-child::after {
+  left: 0;
+  background:
+    linear-gradient(var(--tab-surface), var(--tab-surface)) right 8px bottom / 1px 7px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 6.5px, var(--color-surface-border) 7px, var(--color-surface-border) 8px, var(--tab-surface) 8.5px) right bottom / 8px 8px no-repeat;
+}
+
+/* ── Workbench hover (VS Code hover.css / hoverWidget.css) ─────────
+   The card shown beside a hovered file row or below a hovered tab:
+   `editorHoverWidget.*` colors, 1px border, 13px text with 4px 8px padding
+   and the widget shadow. hover-card.tsx positions it after VS Code's 500ms
+   hover delay. */
+.web-ide-hover {
+  position: fixed;
+  z-index: 1200;
+  max-width: min(700px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: 1px solid var(--color-widget-border);
+  border-radius: 6px;
+  background: var(--color-popover);
+  color: var(--color-popover-foreground);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.36);
+  font-size: 13px;
+  line-height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  user-select: none;
+}
+.web-ide-root[data-theme="light"] .web-ide-hover {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+}
+
+/* ── Panel title bars (VS Code panelpart.css + Modern UI pane tabs) ──
    Shared by the terminal header and the right-hand contribution column:
-   35px tall on `panel.background`, 11px uppercase tabs with 10px side
-   padding, `panelTitle.inactiveForeground` text, and a 1px
-   `panelTitle.activeBorder` underline 2px above the bottom edge, inset by
-   the tab padding. Action icons on the right are 22px with a 6px radius and
-   `toolbar.hoverBackground` on hover (actionbar.css). */
+   a 32px connected tab strip under the card's frame row. Tabs are 13px
+   sentence case with 16px side padding in `panelTitle.inactiveForeground`;
+   the selected tab is a cap in `panel.background`. Action icons on the
+   right are 22px with a 4px radius and `toolbar.hoverBackground` on hover. */
 .web-ide-panel-title {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  height: 35px;
-  min-height: 35px;
-  padding: 0 8px 0 0;
-  background: var(--color-chrome);
+  height: 33px;
+  min-height: 33px;
+  padding: 0 4px 0 0;
+  background: var(--color-tab-strip);
+  box-shadow: inset 0 -1px 0 var(--color-surface-border);
   color: var(--color-foreground);
   flex-shrink: 0;
   user-select: none;
+  --tab-surface: var(--color-chrome);
 }
 .web-ide-panel-tabs {
   display: flex;
   height: 100%;
   min-width: 0;
+  padding: 1px 8px 0 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -368,41 +534,46 @@
   display: none;
 }
 .web-ide-panel-tab {
-  position: relative;
   flex-shrink: 0;
   height: 100%;
-  padding: 0 10px;
+  padding: 0 16px;
   border: 0;
   background: transparent;
   color: var(--color-muted-foreground);   /* panelTitle.inactiveForeground */
   font: inherit;
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 13px;
+  line-height: 24px;
   white-space: nowrap;
   cursor: pointer;
 }
-.web-ide-panel-tab:hover,
-.web-ide-panel-tab[aria-selected="true"] {
-  color: var(--color-foreground);         /* panelTitle.activeForeground */
+.web-ide-panel-tab:hover {
+  color: var(--color-foreground);         /* modernTab.hoverForeground */
 }
-.web-ide-panel-tab[aria-selected="true"]::after {
+.web-ide-panel-tab[aria-selected="true"] {
+  color: var(--color-tab-active-foreground); /* modernTab.activeForeground */
+}
+/* `tab.divider` between neighbouring unselected tabs. */
+.web-ide-panel-tab:not([aria-selected="true"]) + .web-ide-panel-tab:not([aria-selected="true"])::after {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 2px;
-  height: 1px;
-  background: var(--color-primary);       /* panelTitle.activeBorder */
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  background: var(--color-tab-divider);
 }
 .web-ide-panel-tab:focus-visible {
-  outline: 1px solid var(--color-ring);
-  outline-offset: -1px;
+  outline: 1px solid var(--color-focus-outline);
+  outline-offset: -3px;
+  border-radius: 4px;
 }
 .web-ide-panel-actions {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  padding-top: 1px;
 }
 .web-ide-panel-action {
   display: grid;
@@ -411,8 +582,8 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;                     /* cornerRadius-medium */
-  color: var(--color-foreground);         /* icon.foreground */
+  border-radius: 4px;                     /* cornerRadius-small */
+  color: var(--color-icon);               /* icon.foreground */
   background: transparent;
   cursor: pointer;
 }
@@ -430,33 +601,31 @@
   font-size: 16px;
 }
 
-/* Shared pane header inside a view (VS Code paneviewlet.css `.pane-header`):
-   22px, 11px bold uppercase in the view foreground. */
+/* Shared pane header inside a view (VS Code Modern UI paneHeaders.css):
+   28px, 12px semibold sentence case in the view foreground. */
 .nova-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 22px;
+  min-height: 28px;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-chrome);
   flex-shrink: 0;
 }
 .nova-panel-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0;
-  text-transform: uppercase;
   color: var(--color-foreground);
 }
 .nova-section-label {
   padding: 0.25rem 0.75rem;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0;
   color: var(--color-foreground);
-  text-transform: uppercase;
 }
 
 /* ── Monaco debug decorations — match VS Code ────────────────────
@@ -604,14 +773,14 @@
 .nova-debug-toolbar-btn[data-tone="red"] { color: var(--color-debug-icon-red); }
 .nova-debug-toolbar-btn[data-tone="plain"] { color: var(--color-foreground); }
 
-/* ── Editor tab strip (VS Code multieditortabscontrol.css + Dark Modern) ─
-   35px strip on `editorGroupHeader.tabsBackground` with a
-   `editorGroupHeader.tabsBorder` bottom edge. Tabs are the "fit" sizing:
-   120px wide unless the label needs more, never shrunk, 10px left padding,
-   1px `tab.border` on the right, and a 28px close-action column whose icon
-   only appears on hover or for the active tab. The active tab takes
-   `tab.activeBackground` (the editor color) with a 1px
-   `tab.activeBorderTop`, so it joins the editor below.
+/* ── Editor tab strip (VS Code multieditortabscontrol.css + Modern UI connected tabs)
+   A 33px strip: the card's frame row, 31px tabs, and the 1px separator the
+   active cap opens through. Tabs are the "fit" sizing: as wide as their
+   label, never shrunk, 6px left padding, 16px icon, 13px label, and a 20px
+   close button in a reserved 30px action column. Inactive tabs are
+   `tab.inactiveForeground` with a 4px-radius hover fill inset to 24px tall
+   and `tab.divider` hairlines between them; the active tab is a connected
+   cap in `editor.background` (see "Connected tabs" above).
 
    Overflow scrolls sideways under VS Code's 3px title scrollbar
    (`workbench.editor.titleScrollbarSizing: default`): the native scrollbar
@@ -625,13 +794,17 @@
 .nova-tab-strip {
   display: flex;
   align-items: stretch;
-  height: 35px;
-  background: var(--color-chrome);
-  border-bottom: 1px solid var(--color-border);
+  height: 33px;
+  padding: 1px 0;
+  background:
+    linear-gradient(var(--color-surface-border), var(--color-surface-border)) bottom / 100% 1px no-repeat,
+    var(--color-tab-strip);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  --tab-surface: var(--color-background);
+  --tab-cap-bottom: -1px;
 }
 .nova-tab-strip::-webkit-scrollbar {
   display: none;
@@ -641,6 +814,7 @@
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 2;
   height: 3px;
   opacity: 0;
   pointer-events: none;
@@ -669,63 +843,77 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  width: 120px;
   min-width: fit-content;
-  padding: 0 0 0 10px;
+  height: 31px;
+  padding: 0 30px 0 6px;
   font-size: 13px;
+  line-height: 24px;
   color: var(--color-muted-foreground);          /* tab.inactiveForeground */
-  background: var(--color-chrome);               /* tab.inactiveBackground */
-  border-right: 1px solid var(--color-border);   /* tab.border */
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  position: relative;
 }
-.nova-tab:hover {
-  background: var(--color-background);           /* tab.hoverBackground */
+/* Shoulder room after the last tab, whichever tab is selected. */
+.nova-tab:last-child {
+  margin-right: 8px;
 }
-.nova-tab.active {
-  background: var(--color-background);           /* tab.activeBackground */
-  color: var(--color-tab-active-foreground);     /* tab.activeForeground */
-}
-.nova-tab.active::before {
+/* modernEditorTab.hoverBackground: a pill inset 2px, 24px tall. */
+.nova-tab:not(.active)::before {
   content: '';
   position: absolute;
-  top: 0;
+  z-index: -1;
+  inset: 3.5px 2px;
+  border-radius: 4px;
+  background: transparent;
+}
+.nova-tab:not(.active):hover {
+  color: var(--color-foreground);                /* modernEditorTab.hoverForeground */
+}
+.nova-tab:not(.active):hover::before {
+  background: var(--color-row-hover);
+}
+/* `tab.divider` between neighbouring resting tabs. */
+.nova-tab:not(.active):not(:hover) + .nova-tab:not(.active):not(:hover)::after {
+  content: '';
+  position: absolute;
   left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--color-primary);              /* tab.activeBorderTop */
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  background: var(--color-tab-divider);
+}
+.nova-tab.active {
+  color: var(--color-tab-active-foreground);     /* modernEditorTab.activeForeground */
 }
 .nova-tab-label {
   flex: 1;
 }
 .nova-tab-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 100%;
-  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  border-radius: 4px;
   color: inherit;
   opacity: 0;
   cursor: pointer;
 }
-.nova-tab-close .codicon {
-  width: 16px;
-  height: 16px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-}
 .nova-tab:hover .nova-tab-close,
-.nova-tab.active .nova-tab-close {
-  opacity: 0.5;
-}
-.nova-tab-close:hover {
+.nova-tab.active .nova-tab-close,
+.nova-tab-close:focus-visible {
   opacity: 1;
 }
-.nova-tab-close:hover .codicon {
+.nova-tab-close:hover {
   background: var(--color-toolbar-hover);
+}
+.nova-tab-close:focus-visible {
+  outline: 1px solid var(--color-focus-outline);
+  outline-offset: -1px;
 }
 
 /* xterm v6 pins .xterm-viewport to black in its stock stylesheet and
@@ -736,18 +924,19 @@
   background-color: transparent !important;
 }
 
-/* ── Status bar (VS Code statusbarpart.css + Dark Modern) ────────
-   22px on `statusBar.background` with a 1px `statusBar.border` top edge;
-   12px items with 5px padding and 3px margins. Debug sessions switch to
+/* ── Status bar (VS Code statusbarpart.css + Modern UI statusBar.css) ──
+   28px on the shell color with no top border and 12px side padding; 12px
+   items are 24px tall with a 4px radius and 6px padding, in
+   `statusBar.foreground`. Debug sessions switch to
    `statusBar.debuggingBackground` / `.debuggingForeground`. */
 .nova-status-bar {
-  height: 22px;
+  height: 28px;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
-  background: var(--color-chrome);
-  color: var(--color-foreground);
-  border-top: 1px solid var(--color-border);
+  padding: 2px 12px;
+  background: var(--color-shell);
+  color: var(--color-status-foreground);
   font-size: 12px;
   line-height: 22px;
   user-select: none;
@@ -756,28 +945,28 @@
 .nova-status-bar.debugging {
   background: var(--color-status-debugging);
   color: var(--color-status-debugging-foreground);
-  border-top-color: var(--color-status-debugging);
 }
 .nova-status-group {
   display: flex;
-  align-items: stretch;
+  align-items: center;
 }
 .nova-status-item {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 5px;
-  margin: 0 3px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 4px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 /* Compact views keep the code, terminal and contributions mounted. */
-.web-ide-compact-nav { display: flex; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--color-border); background: var(--color-chrome); }
+.web-ide-compact-nav { display: flex; gap: 4px; padding: 0 8px 4px; background: var(--color-shell); }
 .web-ide-compact-nav button { min-height: 32px; padding: 0 14px; border-radius: 4px; color: var(--color-muted-foreground); cursor: pointer; }
-.web-ide-compact-nav button[aria-selected="true"] { color: var(--color-foreground); background: var(--color-row-active); box-shadow: inset 0 -2px var(--color-primary); }
+.web-ide-compact-nav button[aria-selected="true"] { color: var(--color-foreground); background: var(--color-row-active); }
 .web-ide-compact-nav button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
-.web-ide-root[data-compact-view] > div > .nova-activitybar { width: 40px; min-width: 40px; }
+.web-ide-root[data-compact-view] > div > .nova-activitybar { width: 44px; min-width: 44px; }
 .web-ide-root[data-compact-view] [data-web-ide-region$="-column"] { display: none !important; }
 .web-ide-root[data-compact-view="workspace"] [data-web-ide-region="sidebar-column"],
 .web-ide-root[data-compact-view="code"] [data-web-ide-region="editor-column"],

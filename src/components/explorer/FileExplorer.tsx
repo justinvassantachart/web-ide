@@ -11,6 +11,7 @@ import {
 import { useWebIDEHost as useIDEHost } from '@/web-ide/react/host-context'
 import { normalizePublicWorkspacePath } from '@/web-ide/core/workspace-controller'
 import { getFileIconUrl, getFolderIconUrl } from '@/lib/vscode-icons'
+import { useHoverCard } from '@/components/ui/hover-card'
 import './explorer.css'
 import { ImageAssetPreview } from './ImageAssetPreview'
 import { DEFAULT_IMAGE_LIMITS, type WorkspaceAssetRefV1 } from '@/assets/contracts'
@@ -176,13 +177,17 @@ function ContextMenu({
 // ── Tree row ──────────────────────────────────────────────────────
 
 function TreeRow({
-    row, isExpanded, isSelected, isFocused,
-    onClick, onContextMenu, onTwistieClick, renaming, onRenameSubmit, onRenameCancel,
+    row, isExpanded, isSelected, isFocused, activeGuide,
+    onClick, onContextMenu, onTwistieClick, onHover, onHoverEnd, renaming, onRenameSubmit, onRenameCancel,
 }: {
     row: Row
     isExpanded: boolean
     isSelected: boolean
     isFocused: boolean
+    /** Index of the indent guide that belongs to the focused item's folder. */
+    activeGuide: number
+    onHover: (element: HTMLElement) => void
+    onHoverEnd: () => void
     onClick: () => void
     onContextMenu: (e: React.MouseEvent) => void
     onTwistieClick: (e: React.MouseEvent) => void
@@ -204,8 +209,10 @@ function TreeRow({
             style={{ paddingLeft }}
             onClick={onClick}
             onContextMenu={onContextMenu}
+            onMouseEnter={(event) => onHover(event.currentTarget)}
+            onMouseMove={(event) => onHover(event.currentTarget)}
+            onMouseLeave={onHoverEnd}
             id={`vsx-${encodeURIComponent(node.path)}`}
-            title={node.path.replace(`${ROOT}/`, '')}
             role="treeitem"
             aria-selected={isSelected}
             aria-label={node.name}
@@ -215,7 +222,7 @@ function TreeRow({
             {depth > 0 && (
                 <span className="vsx-indent">
                     {Array.from({ length: depth }, (_, i) => (
-                        <span key={i} className="vsx-indent-guide" />
+                        <span key={i} className={`vsx-indent-guide${i === activeGuide ? ' active' : ''}`} />
                     ))}
                 </span>
             )}
@@ -291,6 +298,7 @@ export function FileExplorer() {
     const [creating, setCreating] = useState<{ parent: string } | null>(null)
     const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
     const [sectionCollapsed, setSectionCollapsed] = useState(false)
+    const hoverCard = useHoverCard()
 
     const rows = useMemo(
         () => (sectionCollapsed ? [] : flattenVisible(files, expandedDirs)),
@@ -508,10 +516,19 @@ export function FileExplorer() {
             />
         )
     }
+    // VS Code brightens the indent guide of the folder that holds the focused
+    // item: the folder itself when it is open, otherwise its parent.
+    const focusedRow = focusedPath ? rows.find((row) => row.node.path === focusedPath) : undefined
+    const activeGuideFolder = !focusedRow ? undefined
+        : focusedRow.node.isDirectory && expandedDirs.has(focusedRow.node.path) ? focusedRow.node.path
+        : focusedRow.node.path.substring(0, focusedRow.node.path.lastIndexOf('/'))
+    const activeGuideDepth = activeGuideFolder === undefined || activeGuideFolder === ROOT ? -1
+        : activeGuideFolder.slice(ROOT.length + 1).split('/').length - 1
     for (const row of rows) {
         const expanded = expandedDirs.has(row.node.path)
         const renaming = renamingPath === row.node.path
         const isSelected = focusedPath === row.node.path
+        const inActiveFolder = activeGuideDepth >= 0 && row.node.path.startsWith(`${activeGuideFolder}/`)
         renderedRows.push(
             <TreeRow
                 key={row.node.path}
@@ -519,6 +536,14 @@ export function FileExplorer() {
                 isExpanded={expanded}
                 isSelected={isSelected}
                 isFocused={isSelected}
+                activeGuide={inActiveFolder ? activeGuideDepth : -1}
+                onHover={(element) => hoverCard.show({
+                    element,
+                    text: row.node.path.replace(`${ROOT}/`, ''),
+                    placement: 'right',
+                    boundary: treeRef.current,
+                })}
+                onHoverEnd={hoverCard.hide}
                 onClick={() => openOrToggle(row.node)}
                 onTwistieClick={(e) => {
                     e.stopPropagation()
@@ -647,6 +672,7 @@ export function FileExplorer() {
                 )}
             </div>
 
+            {hoverCard.node}
             {menu && (
                 <ContextMenu
                     x={menu.x}
