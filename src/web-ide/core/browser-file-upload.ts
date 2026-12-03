@@ -24,13 +24,16 @@ function captureDrop(transfer: DataTransfer): (FileEntry | DirectoryEntry)[] {
   for (const item of transfer.items ?? []) {
     if (item.kind !== 'file') continue
     const entry = item.webkitGetAsEntry?.()
-    if (entry) {
-      entries.push(entry as FileSystemFileEntry | FileSystemDirectoryEntry)
-    } else {
-      const file = item.getAsFile()
-      if (!file) throw new Error('Could not read a dropped file. Try Upload Files… instead.')
-      entries.push(pickerEntry(file))
+    if (entry?.isDirectory) {
+      entries.push(entry as FileSystemDirectoryEntry)
+      continue
     }
+    // WebKit can provide a file entry whose backing path is unavailable for
+    // a browser-originated File. The directly captured File still has its bytes.
+    const file = item.getAsFile()
+    if (file) entries.push(pickerEntry(file))
+    else if (entry?.isFile) entries.push(entry as FileSystemFileEntry)
+    else throw new Error('Could not read a dropped file. Try Upload Files… instead.')
   }
   // Older browsers expose the FileList only.
   return entries.length ? entries : Array.from(transfer.files, pickerEntry)
