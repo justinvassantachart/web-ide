@@ -206,6 +206,7 @@ function TreeRow({
             onClick={onClick}
             onContextMenu={onContextMenu}
             id={`vsx-${encodeURIComponent(node.path)}`}
+            title={node.path.replace(`${ROOT}/`, '')}
             role="treeitem"
             aria-selected={isSelected}
             aria-label={node.name}
@@ -306,6 +307,19 @@ export function FileExplorer() {
         setPrevActiveFile(activeFile)
         if (activeFile) setFocusedPath(activeFile)
     }
+
+    // Reveal the focused row the way VS Code's list does: scroll vertically
+    // by the smallest amount that shows the whole row, and leave the
+    // horizontal offset alone so arrow-key navigation never jumps sideways.
+    useLayoutEffect(() => {
+        const tree = treeRef.current
+        const row = tree?.querySelector<HTMLElement>('.vsx-row.focused')
+        if (!tree || !row) return
+        const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top
+        const bottom = top + row.offsetHeight
+        if (top < 0) tree.scrollTop += top
+        else if (bottom > tree.clientHeight) tree.scrollTop += bottom - tree.clientHeight
+    }, [focusedPath])
 
     // ── Row actions ───────────────────────────────────────────────
 
@@ -626,7 +640,11 @@ export function FileExplorer() {
                 aria-label="Workspace files"
                 aria-activedescendant={focusedPath ? `vsx-${encodeURIComponent(focusedPath)}` : undefined}
             >
-                {renderedRows}
+                {/* Sized to the widest row so every row, and its hover and
+                    selection background, spans the full scrollable width. */}
+                <div className="vsx-tree-rows" role="none">
+                    {renderedRows}
+                </div>
                 {!sectionCollapsed && rows.length === 0 && !creating && (
                     <div className="vsx-empty">No files</div>
                 )}

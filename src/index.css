@@ -607,10 +607,21 @@
 /* ── Editor tab strip (VS Code multieditortabscontrol.css + Dark Modern) ─
    35px strip on `editorGroupHeader.tabsBackground` with a
    `editorGroupHeader.tabsBorder` bottom edge. Tabs are the "fit" sizing:
-   120px minimum, 10px left padding, 1px `tab.border` on the right, and a
-   28px close-action column whose icon only appears on hover or for the
-   active tab. The active tab takes `tab.activeBackground` (the editor
-   color) with a 1px `tab.activeBorderTop`, so it joins the editor below. */
+   120px wide unless the label needs more, never shrunk, 10px left padding,
+   1px `tab.border` on the right, and a 28px close-action column whose icon
+   only appears on hover or for the active tab. The active tab takes
+   `tab.activeBackground` (the editor color) with a 1px
+   `tab.activeBorderTop`, so it joins the editor below.
+
+   Overflow scrolls sideways under VS Code's 3px title scrollbar
+   (`workbench.editor.titleScrollbarSizing: default`): the native scrollbar
+   is hidden and EditorTabs.tsx positions an overlay slider that fades in
+   while the strip is hovered or moving and fades out after 800ms. */
+.nova-tab-strip-container {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+}
 .nova-tab-strip {
   display: flex;
   align-items: stretch;
@@ -618,17 +629,48 @@
   background: var(--color-chrome);
   border-bottom: 1px solid var(--color-border);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
-  flex-shrink: 0;
 }
 .nova-tab-strip::-webkit-scrollbar {
   display: none;
+}
+.nova-tab-scrollbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 800ms linear;
+}
+.nova-tab-strip-container:hover .nova-tab-scrollbar,
+.nova-tab-strip-container[data-scrolling] .nova-tab-scrollbar,
+.nova-tab-scrollbar:has([data-dragging]) {
+  opacity: 1;
+  transition: opacity 100ms linear;
+}
+.nova-tab-scrollbar-slider {
+  height: 100%;
+  background: var(--color-scrollbar-thumb);
+  pointer-events: auto;
+  touch-action: none;
+}
+.nova-tab-scrollbar-slider:hover {
+  background: var(--color-scrollbar-thumb-hover);
+}
+.nova-tab-scrollbar-slider[data-dragging] {
+  background: var(--color-scrollbar-thumb-active);
 }
 .nova-tab {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 120px;
+  flex: 0 0 auto;
+  width: 120px;
+  min-width: fit-content;
   padding: 0 0 0 10px;
   font-size: 13px;
   color: var(--color-muted-foreground);          /* tab.inactiveForeground */
