@@ -46,7 +46,10 @@ export interface IDEInstanceResetOptions {
  */
 export interface WebIDEInstanceHandle {
   /** Instance-scoped canonical workspace feed and narrow external apply facade. */
-  readonly workspace: IDEWorkspaceFeed & IDEWorkspaceDocumentFeed & IDEWorkspaceExternalApplication
+  readonly workspace: IDEWorkspaceFeed & IDEWorkspaceDocumentFeed & IDEWorkspaceExternalApplication & {
+    /** Import picked UTF-8 files in one local-user transaction. Existing paths are preserved. */
+    uploadFiles(files: readonly File[], targetFolder?: string): Promise<readonly string[]>
+  }
   /** Host persistence state; collaboration connection/presence is intentionally separate. */
   readonly persistence: IDEWorkspacePersistenceStatusFeed
   snapshot(): IDEInstanceSnapshot

@@ -156,6 +156,7 @@ export function createWebIDEInstanceController(
       documentSnapshot: () => instance.workspace.documentSnapshot(),
       subscribeDocument: (listener) => instance.workspace.subscribeDocument(listener),
       applyDocument: (transaction) => instance.workspace.applyDocument(transaction),
+      uploadFiles: (files, folder) => instance.workspace.uploadFilesLocal(files, folder),
       applyLocalDocument: (transaction) => instance.workspace.applyLocalDocument(transaction),
     },
     persistence: {

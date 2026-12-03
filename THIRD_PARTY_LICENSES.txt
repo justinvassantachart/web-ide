@@ -615,6 +615,11 @@ License: Apache-2.0
 Inclusion: adapted-source
 License text: release/licenses/wasi-libc-2fc32bc-LICENSE-APACHE.txt (normalized SHA-256 a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2)
 
+source-attribution: Microsoft Visual Studio Code browser file upload@078aaa32a05f12922611cbbfc86f57834fffd3b5
+License: MIT
+Inclusion: adapted-source
+License text: release/licenses/VSCode-0725862-LICENSE.txt (normalized SHA-256 9480271317925265e806a9a196aaa33410a962fa9d4d1e248a4a5187bc8c9df9)
+
 source-attribution: Microsoft Visual Studio Code theme defaults@072586267e68ece9a47aa43f8c108e0dcbf44622
 License: MIT
 Inclusion: adapted-source
