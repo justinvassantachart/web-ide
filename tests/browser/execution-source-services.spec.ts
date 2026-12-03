@@ -43,7 +43,7 @@ test('source reveal exposes Code from compact Output, including a repeated locat
       source.reveal({ path: '/workspace/helpers.py', line: 2 })
     })
     await expect(views.getByRole('tab', { name: 'Code', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('tab', { name: 'helpers.py Close helpers.py', exact: true })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'helpers.py', selected: true, exact: true })).toBeVisible()
     await expect(page.getByRole('contentinfo', { name: 'Status bar' })).toContainText('Ln 2, Col 1')
   }
 })
