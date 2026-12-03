@@ -212,6 +212,26 @@ workspace when your app must wait for saving. See
 [Awaited host workspace close](../README.md#awaited-host-workspace-close) and the
 [host contract](../src/web-ide/contracts/host.ts) for the complete API.
 
+## Upload workspace files
+
+Right-click a folder or blank space in Explorer and choose **Upload Files…** to
+pick one or more UTF-8 files. Dropping files or folders from the desktop onto
+Explorer uses the highlighted destination. Dropping onto a file adds siblings.
+The workspace stores files and derives directories from their paths, so empty
+directories are omitted.
+
+A host upload button can pass its picker selection to
+`await handle.workspace.uploadFiles(Array.from(input.files), targetFolder)`.
+The destination defaults to `/workspace`. The result contains the created
+paths. Each batch commits in one local-user transaction and keeps existing
+files intact. Workspace uploads support up to 500 files, 2 MiB per text file
+and 20 MiB of text across the workspace. A rejected batch leaves the files
+available for a corrected selection.
+
+Set `workspace.allowFileCreation` to `false` to disable creation and its
+Explorer actions. The existing `workspace.readOnly` and per-path
+`workspace.mutationPolicy` also apply to picker and drop imports.
+
 ## Add optional language tools
 
 For C++ completion, diagnostics, hover, and navigation, add

@@ -38,6 +38,9 @@ Notable retained dependencies and source provenance include:
 - class-variance-authority and memfs — Apache-2.0.
 - Lucide — ISC.
 - `src/clangd/json-stream.ts` is adapted from clangd-in-browser, MIT.
+- Explorer's native drop entry capture and batched folder traversal adapt
+  Microsoft's MIT-licensed [BrowserFileUpload](https://github.com/microsoft/vscode/blob/078aaa32a05f12922611cbbfc86f57834fffd3b5/src/vs/workbench/contrib/files/browser/fileImportExport.ts).
+  The original license is retained in the generated inventory.
 - VS Code light/dark theme values retained from the MIT-licensed theme defaults
   are covered by the generated source-attribution record and license text.
 
