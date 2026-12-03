@@ -8,12 +8,12 @@ import { expectCleanBrowser, observeBrowserDiagnostics } from './browser-test-he
 // WebKit private contexts reject OPFS writes. Exercise reloads with a
 // storage-backed WebKit profile, as a returning user would.
 const test = base.extend<{ storagePage: Page }>({
-  storagePage: async ({ page, browserName, baseURL }, use) => {
-    if (browserName !== 'webkit') return use(page)
+  storagePage: async ({ page, browserName, baseURL }, providePage) => {
+    if (browserName !== 'webkit') return providePage(page)
     const profile = await mkdtemp(join(tmpdir(), 'explorer-webkit-'))
     try {
       const context = await webkit.launchPersistentContext(profile, { baseURL })
-      try { await use(await context.newPage()) } finally { await context.close() }
+      try { await providePage(await context.newPage()) } finally { await context.close() }
     } finally {
       await rm(profile, { recursive: true, force: true })
     }
