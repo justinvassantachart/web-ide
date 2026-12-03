@@ -73,7 +73,7 @@ describe('browser workspace uploads', () => {
     const { workspace } = await setup()
     const drop = { files: [source('loose.txt')] } as unknown as DataTransfer
     expect(await workspace.uploadFilesLocal(drop)).toEqual(['/workspace/loose.txt'])
-    const empty = { name: 'empty', createReader: () => ({ readEntries: (accept: (children: unknown[]) => void) => accept([]) }) }
+    const empty = { name: 'empty', isDirectory: true, createReader: () => ({ readEntries: (accept: (children: unknown[]) => void) => accept([]) }) }
     const directories = { items: [{ kind: 'file', webkitGetAsEntry: () => empty }], files: [] } as unknown as DataTransfer
     await expect(workspace.uploadFilesLocal(directories)).rejects.toThrow(/contain no files/)
   })
@@ -86,7 +86,7 @@ describe('browser workspace uploads', () => {
       [],
     ]
     const reader = { readEntries: vi.fn((accept: (children: unknown) => void) => accept(chunks.shift())) }
-    const items = [{ kind: 'file', webkitGetAsEntry: () => ({ name: 'data', createReader: () => reader }) },
+    const items = [{ kind: 'file', webkitGetAsEntry: () => ({ name: 'data', isDirectory: true, createReader: () => reader }) },
       { kind: 'file', webkitGetAsEntry: () => null, getAsFile: () => source('standalone') }]
     const pending = workspace.uploadFilesLocal({ items, files: [] } as unknown as DataTransfer)
     items.length = 0
