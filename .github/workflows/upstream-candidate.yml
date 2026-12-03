@@ -35,7 +35,7 @@ jobs:
           tests/browser/cpp-referenced-objects.spec.ts
           --grep 'source reveal exposes|compact navigation|frames the first referenced object'
       - name: Verify editor scrolling, keyboard access and Explorer file uploads
-        run: npx playwright test tests/browser/overflow-scrolling.spec.ts tests/browser/explorer-upload.spec.ts
+        run: npx playwright test --config playwright.explorer.config.ts
       - name: Reproduce packed candidate
         run: |
           mkdir -p .artifacts/first .artifacts/second
