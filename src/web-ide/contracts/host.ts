@@ -46,6 +46,8 @@ export interface IDEWorkspace {
   /** `memory` skips OPFS and always re-seeds from initialFiles. */
   localCache?: 'opfs' | 'memory'
   readOnly?: boolean
+  /** Set false to disable local file creation, including Explorer uploads and drops. */
+  allowFileCreation?: boolean
   /** Fine-grained policy for local edits. Authoritative external application bypasses it. */
   mutationPolicy?: WorkspaceMutationPolicy
   persistence?: IDEWorkspacePersistence
