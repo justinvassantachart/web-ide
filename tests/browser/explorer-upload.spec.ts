@@ -65,7 +65,24 @@ test('Explorer picker imports a batch into the selected folder and preserves a c
   await page.getByRole('button', { name: 'Workspace', exact: true }).click({ button: 'right' })
   await expect(item).toBeVisible()
   await page.keyboard.press('Escape')
+  // Wait for the normal debounced save, without forcing a flush, and check
+  // the actual persisted bytes before closing the document.
+  await expect.poll(() => page.evaluate(async () => {
+    try {
+      const root = await navigator.storage.getDirectory()
+      const projects = await root.getDirectoryHandle('projects')
+      const project = await projects.getDirectoryHandle('browser-opfs-hierarchy-v1')
+      const folder = await project.getDirectoryHandle('node')
+      const file = await folder.getFileHandle('sum.h')
+      return (await file.getFile()).text()
+    } catch (error) {
+      return String(error)
+    }
+  }), { timeout: 15_000 }).toBe('int sum();\n')
   await page.reload()
+  await expect.poll(() => page.evaluate(() =>
+    (window as ProbeWindow).__webIDEWorkspaceProbe?.handle()?.persistedFiles()['/workspace/node/sum.h']),
+  { timeout: 15_000 }).toBe('int sum();\n')
   await tree.getByRole('treeitem', { name: 'node', exact: true }).click()
   await expect(tree.getByRole('treeitem', { name: 'sum.h' })).toBeVisible()
   expect((await snapshot())['/workspace/node/sum.h']).toBe('int sum();\n')
