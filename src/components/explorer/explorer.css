@@ -220,7 +220,8 @@
     outline-color: var(--vsx-list-focusOutline);
 }
 .vsx-tree.drop-target,
-.vsx-tree .vsx-row.drop-target {
+.vsx-tree .vsx-row.drop-target,
+.vsx-tree:focus-within .vsx-row.drop-target {
     background: var(--vsx-list-dropBackground);
 }
 

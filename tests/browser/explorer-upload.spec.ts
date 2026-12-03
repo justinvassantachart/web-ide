@@ -91,6 +91,7 @@ test('native disk files and recursive directories drop onto a file’s parent or
     await cdp.send('Input.dispatchDragEvent', { type: 'dragEnter', ...payload })
     await cdp.send('Input.dispatchDragEvent', { type: 'dragOver', ...payload })
     await expect(folder).toHaveClass(/drop-target/)
+    await expect(folder).toHaveCSS('background-color', await child.evaluate(node => getComputedStyle(node).backgroundColor))
     await attachScreenshot(info, page, 'explorer-native-drop-target')
     await cdp.send('Input.dispatchDragEvent', { type: 'drop', ...payload })
     await expect(tree.getByRole('treeitem', { name: 'notes.txt' })).toBeVisible()
