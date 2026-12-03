@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,7 +31,8 @@ async function attachScreenshot(info: TestInfo, page: Page, filename: string) {
 
 test('Explorer picker imports a batch into the selected folder and preserves a colliding file', async ({ storagePage: page }, info) => {
   const diagnostics = observeBrowserDiagnostics(page)
-  await page.goto('/?workspace-probe=opfs-hierarchy')
+  const workspaceId = `example-upload-host-${randomUUID()}`
+  await page.goto(`/?workspace-probe=upload-host&workspace-id=${workspaceId}`)
   const tree = page.getByRole('tree', { name: 'Workspace files' })
   const folder = tree.getByRole('treeitem', { name: 'node', exact: true })
   await folder.click({ button: 'right' })
@@ -65,11 +67,50 @@ test('Explorer picker imports a batch into the selected folder and preserves a c
   await page.getByRole('button', { name: 'Workspace', exact: true }).click({ button: 'right' })
   await expect(item).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(key =>
+    JSON.parse(localStorage.getItem(key) ?? '{}')['/workspace/node/sum.h'], workspaceId)).toBe('int sum();\n')
   await page.reload()
-  await tree.getByRole('treeitem', { name: 'node', exact: true }).click()
+  await expect.poll(() => page.evaluate(() =>
+    (window as ProbeWindow).__webIDEWorkspaceProbe?.handle()?.persistedFiles()['/workspace/node/sum.h']),
+  { timeout: 15_000 }).toBe('int sum();\n')
+  const restoredFolder = tree.getByRole('treeitem', { name: 'node', exact: true })
+  if (await restoredFolder.getAttribute('aria-expanded') !== 'true') await restoredFolder.click()
   await expect(tree.getByRole('treeitem', { name: 'sum.h' })).toBeVisible()
   expect((await snapshot())['/workspace/node/sum.h']).toBe('int sum();\n')
   expectCleanBrowser(diagnostics)
+})
+
+test('the normal local save reaches OPFS and reloads on storage-capable browsers', async ({ storagePage: page }) => {
+  const workspaceId = `upload-opfs-${randomUUID()}`
+  await page.goto(`/?workspace-probe=opfs-hierarchy&workspace-id=${workspaceId}`)
+  const capability = await page.evaluate(() => ({
+    directory: typeof navigator.storage?.getDirectory,
+    writableFile: typeof globalThis.FileSystemFileHandle?.prototype.createWritable,
+  }))
+  test.skip(capability.directory !== 'function' || capability.writableFile !== 'function',
+    `Browser does not expose writable OPFS (directory=${capability.directory}, writableFile=${capability.writableFile}).`)
+  await expect(page.getByRole('treeitem', { name: 'node', exact: true })).toBeVisible()
+  await page.evaluate(() => (window as ProbeWindow).__webIDEWorkspaceProbe.handle().workspace.uploadFiles(
+    [new File(['int sum();\n'], 'sum.h')], '/workspace/node',
+  ))
+  // Wait for the normal debounced save, without forcing a flush, and check
+  // the actual persisted bytes before closing the document.
+  await expect.poll(() => page.evaluate(async id => {
+    try {
+      const root = await navigator.storage.getDirectory()
+      const projects = await root.getDirectoryHandle('projects')
+      const project = await projects.getDirectoryHandle(id)
+      const folder = await project.getDirectoryHandle('node')
+      const file = await folder.getFileHandle('sum.h')
+      return (await file.getFile()).text()
+    } catch (error) {
+      return String(error)
+    }
+  }, workspaceId), { timeout: 15_000 }).toBe('int sum();\n')
+  await page.reload()
+  await expect.poll(() => page.evaluate(() =>
+    (window as ProbeWindow).__webIDEWorkspaceProbe?.handle()?.persistedFiles()['/workspace/node/sum.h']),
+  { timeout: 15_000 }).toBe('int sum();\n')
 })
 
 test('native disk files and recursive directories drop onto a file’s parent or the workspace root', async ({ page, browserName }, info) => {

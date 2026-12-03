@@ -34,6 +34,7 @@ const useExecutionOnlyResource = searchParams.get('resources') === 'execution-on
 const showLifecycleProbe = searchParams.get('lifecycle') === 'probe'
 const showExecutionSourceProbe = searchParams.get('source') === 'probe'
 const showOPFSHierarchyProbe = searchParams.get('workspace-probe') === 'opfs-hierarchy'
+const showUploadHostProbe = searchParams.get('workspace-probe') === 'upload-host'
 const showOverflowProbe = searchParams.get('workspace-probe') === 'overflow'
 const layoutMode = searchParams.get('layout') as LayoutBrowserMode | null
 
@@ -110,7 +111,7 @@ const configuration: WebIDEConfiguration = useCppRuntime
       ],
     }
 
-const initialFiles: WorkspaceFiles = showOPFSHierarchyProbe
+const initialFiles: WorkspaceFiles = showOPFSHierarchyProbe || showUploadHostProbe
   ? { '/workspace/node/child.cpp': 'initial child\n' }
   : showOverflowProbe
     ? overflowWorkspaceFiles
@@ -207,7 +208,7 @@ const initialFiles: WorkspaceFiles = showOPFSHierarchyProbe
       }
 
 const workspaceId = showOPFSHierarchyProbe
-  ? 'browser-opfs-hierarchy-v1'
+  ? searchParams.get('workspace-id') ?? 'browser-opfs-hierarchy-v1'
   : showOverflowProbe
     ? 'basic-example-overflow-v1'
   : useCppRuntime
@@ -244,6 +245,17 @@ const host: WebIDEHost = {
     initialFiles,
     ...(showLifecycleProbe ? { persistence: lifecyclePersistence } : {}),
   },
+}
+
+if (showUploadHostProbe) {
+  const key = searchParams.get('workspace-id') ?? 'example-upload-host'
+  const saved = localStorage.getItem(key)
+  host.workspace = {
+    id: key,
+    localCache: 'memory',
+    initialFiles: saved ? JSON.parse(saved) : initialFiles,
+    persistence: { save(files) { localStorage.setItem(key, JSON.stringify(files)) } },
+  }
 }
 
 if (showImageWorkspaceProbe) {
@@ -294,7 +306,7 @@ createRoot(document.getElementById('root')!).render(
             host={host}
             lifecycleEvents={lifecycleEvents}
             showLifecycleProbe={showLifecycleProbe}
-            exposeWorkspaceProbe={showOPFSHierarchyProbe || showExecutionSourceProbe || showImageWorkspaceProbe || showOverflowProbe}
+            exposeWorkspaceProbe={showOPFSHierarchyProbe || showUploadHostProbe || showExecutionSourceProbe || showImageWorkspaceProbe || showOverflowProbe}
           />
         )}
   </StrictMode>,
