@@ -51,6 +51,7 @@ test('shows cold initialization, multiple source files, and genuine cache reuse'
     releaseRuntime()
     await compilerRequested
     await expect(terminal).toContainText(/\[build\].*Building helpers\.cpp, main\.cpp/i)
+    await expect(terminal).not.toContainText('Finished building')
     await page.screenshot({ path: testInfo.outputPath('02-source-build-in-progress.png'), fullPage: true })
   } finally {
     releaseRuntime()
@@ -60,8 +61,8 @@ test('shows cold initialization, multiple source files, and genuine cache reuse'
   await expect(terminal).toContainText('Double 5 is 10')
   await expect(terminal).toContainText('Program exited with code 0')
   await expect(statusBar).toContainText('Ready')
-  await expect(terminal).toContainText('main.cpp')
-  await expect(terminal).toContainText('helpers.cpp')
+  await expect(terminal).toContainText('[build] Finished building main.cpp')
+  await expect(terminal).toContainText('[build] Finished building helpers.cpp')
   await expect(page.getByRole('region', { name: 'Build status', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('03-multiple-files-complete.png'), fullPage: true })
 

@@ -42,9 +42,13 @@ type RuntimeErrorOutcome = Extract<RuntimeOutcome, { type: 'error' }>;
 const pchRejectionPattern = /(?:fatal )?error:[^\r\n]*(?:precompiled header|PCH file|AST file)/i;
 let nextDebugInstance = 0;
 
+function buildFileName(path: string): string {
+    return path.replace(/^\/workspace\//, '').replace(/^\//, '')
+        .replace(/\p{Cc}/gu, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 function buildFileList(paths: readonly string[]): string {
-    const names = paths.slice(0, 16).map(path => path.replace(/^\/workspace\//, '').replace(/^\//, '')
-        .replace(/\p{Cc}/gu, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`));
+    const names = paths.slice(0, 16).map(buildFileName);
     return names.join(', ') + (paths.length > 16 ? ` and ${paths.length - 16} more files` : '');
 }
 
@@ -351,6 +355,7 @@ export class BrowserRuntimeSession implements RuntimeSession {
     // or run resolution). Anything written to engine.stderr in this window is
     // compiler/linker output, so we scan it for clang/wasm-ld diagnostics.
     private inCompilePhase = false;
+    private pendingBuildSources: readonly string[] = [];
     private diagnosticEmitted = false;
     private stderrLineBuf = '';
     // Every start/stop advances the session. Deferred DAP work captures the
@@ -1304,6 +1309,16 @@ export class BrowserRuntimeSession implements RuntimeSession {
         return this.engineInit;
     }
 
+    private finishBuild(): void {
+        this.inCompilePhase = false;
+        const sources = this.pendingBuildSources;
+        this.pendingBuildSources = [];
+        if (sources.length > 0) {
+            this.emitStream('stdout', sources.map(path =>
+                `\x1b[90m[build] Finished building ${buildFileName(path)}\x1b[0m\r\n`).join(''));
+        }
+    }
+
     // Bound once when the Engine is first created, then driven by
     // `currentIsDebug` so subsequent runs don't need to re-subscribe
     // (which would duplicate listeners on the shared EventEmitter).
@@ -1311,9 +1326,13 @@ export class BrowserRuntimeSession implements RuntimeSession {
         engine.stdout.on('data', (chunk: Uint8Array) => {
             if (this.disposed || this.engine !== engine) return;
             if (this.captureWarmup('stdout', chunk)) return;
-            if (!this.running) return;
+            const session = this.sessionGeneration;
+            if (!this.isSessionActive(session)) return;
             // First user-program stdout byte means compile already succeeded.
-            this.inCompilePhase = false;
+            if (this.inCompilePhase && chunk.length > 0) {
+                this.finishBuild();
+                if (!this.isSessionActive(session)) return;
+            }
             const text = this.stdoutDecoder.decode(chunk, { stream: true });
             this.emitStream('stdout', text.replace(/\r?\n/g, '\r\n'));
         });
@@ -1346,7 +1365,7 @@ export class BrowserRuntimeSession implements RuntimeSession {
                     // inside its Rust DAP session, and a synchronous nested
                     // debugger.send() re-enters the borrowed WASM session and
                     // traps before setBreakpoints can return.
-                    this.inCompilePhase = false;
+                    this.finishBuild();
                     this.requestDebuggerConfiguration(session);
                     break;
                 case 'stopped':
@@ -1480,8 +1499,9 @@ export class BrowserRuntimeSession implements RuntimeSession {
                 // Start the worker before initialize so its transport and
                 // source map are ready for the first breakpoint request.
                 const cacheOperation = engine.cacheStats?.operationId;
-                const sources = (this.runtimeCppArtifacts?.sources ?? [...this.userRuntimePaths])
+                const sources = (this.runtimeCppArtifacts?.sources ?? this.runtimeCppBuildPlan?.sources ?? [...this.userRuntimePaths])
                     .filter(path => /\.(?:c|cc|cpp|cxx|c\+\+)$/i.test(path));
+                this.pendingBuildSources = this.profile.engineLanguage === 'c' ? sources : [];
                 this.emitStream('stdout', this.profile.engineLanguage === 'c'
                     ? `\x1b[90m[build] Building ${buildFileList(sources) || 'C/C++ sources'}…\x1b[0m\r\n`
                     : '\x1b[90m[build] Starting Python…\x1b[0m\r\n');
@@ -1518,6 +1538,10 @@ export class BrowserRuntimeSession implements RuntimeSession {
                     if (!this.isSessionCurrent(session)) return;
                 }
                 if (result.type === 'completed') {
+                    if (result.exitCode === 0) {
+                        this.finishBuild();
+                        if (!this.isSessionCurrent(session)) return;
+                    }
                     // Cache receipts arrive only when this engine job settles.
                     // Group them into one line, using this job's measured results.
                     const statistics = this.profile.engineLanguage === 'c' ? engine.cacheStats : undefined;
@@ -1565,6 +1589,7 @@ export class BrowserRuntimeSession implements RuntimeSession {
                         this.scanForCompileError('\n');
                     }
                     this.inCompilePhase = false;
+                    this.pendingBuildSources = [];
                     const exitCode = outcome.type === 'completed'
                         ? outcome.exitCode
                         : outcome.type === 'error' ? 1 : 0;
