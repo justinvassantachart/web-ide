@@ -1,8 +1,9 @@
 # Scoped C++ caching and initial warmup
 
-The standard C++ provider keeps performance features off. A host may create
-one provider per account/project with `createCppRuntimeProvider` from
-`web-ide/runtimes`:
+The standard C++ provider keeps one worker and one compiled compiler module per
+mount, so repeated runs do not rebuild them; its object cache and warmup stay
+off. A host may create one provider per account/project with
+`createCppRuntimeProvider` from `web-ide/runtimes`:
 
 ```ts
 const runtime = createCppRuntimeProvider({
