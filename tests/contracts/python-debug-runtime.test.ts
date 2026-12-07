@@ -645,6 +645,70 @@ describe('Python browser debugger contract', () => {
     await running
   })
 
+  it('ignores terminal input typed while paused and accepts it again once the program resumes', async () => {
+    const engine = new FakeEngine()
+    const session = createSession(engine)
+    const pauses: DebugPauseState[] = []
+    const echoed: string[] = []
+    const cleared = vi.fn()
+    engine.debugger.responder = request => request.command === 'stackTrace'
+      ? { success: true, body: { stackFrames: [{ id: 1, name: '<module>', line: 1, source: { path: '/main.py' } }] } }
+      : request.command === 'scopes' ? { success: true, body: { scopes: [] } } : successfulDapResponse(request)
+    session.events.debugPaused.subscribe(pause => pauses.push(pause))
+    await session.setBreakpoints('/workspace/main.py', [1])
+    const { running } = await startDebug(session, engine, {
+      files: { '/workspace/main.py': 'name = input()\nprint(name)' },
+      entrypoint: '/workspace/main.py',
+    })
+    engine.debugger.emit('initialized')
+    await vi.waitFor(() => expect(requests(engine, 'configurationDone')).toHaveLength(1))
+    engine.debugger.emit('stopped', { threadId: 1 })
+    await vi.waitFor(() => expect(pauses).toHaveLength(1))
+    session.events.stdout.subscribe(text => echoed.push(text))
+    session.events.terminalClear.subscribe(cleared)
+
+    // Stopped on the input() line: the program has not asked for anything yet.
+    // A line accepted now would wait in the stdin pipe and answer that input().
+    for (const key of ['4', '2', '\x7f', '\r', '\x04']) session.writeStdin?.(key)
+    expect(engine.stdin.write).not.toHaveBeenCalled()
+    expect(echoed).toEqual([])
+    session.writeStdin?.('\x0c')
+    expect(cleared).toHaveBeenCalledTimes(1)
+
+    // Stepping over input() resumes the program, which now reads the terminal.
+    await session.stepOver()
+    for (const key of ['7', '\r']) session.writeStdin?.(key)
+    expect(engine.stdin.write).toHaveBeenCalledExactlyOnceWith('7\n')
+    expect(echoed.join('')).toBe('7\r\n')
+
+    engine.complete()
+    await running
+  })
+
+  it('still stops a paused program with Ctrl+C from the terminal', async () => {
+    const engine = new FakeEngine()
+    const session = createSession(engine)
+    const pauses: DebugPauseState[] = []
+    engine.debugger.responder = request => request.command === 'stackTrace'
+      ? { success: true, body: { stackFrames: [{ id: 1, name: '<module>', line: 1, source: { path: '/main.py' } }] } }
+      : request.command === 'scopes' ? { success: true, body: { scopes: [] } } : successfulDapResponse(request)
+    session.events.debugPaused.subscribe(pause => pauses.push(pause))
+    await session.setBreakpoints('/workspace/main.py', [1])
+    const { running } = await startDebug(session, engine, {
+      files: { '/workspace/main.py': 'name = input()' },
+      entrypoint: '/workspace/main.py',
+    })
+    engine.debugger.emit('initialized')
+    await vi.waitFor(() => expect(requests(engine, 'configurationDone')).toHaveLength(1))
+    engine.debugger.emit('stopped', { threadId: 1 })
+    await vi.waitFor(() => expect(pauses).toHaveLength(1))
+
+    session.writeStdin?.('\x03')
+    await running
+    expect(engine.stop).toHaveBeenCalledTimes(1)
+    expect(engine.stdin.write).not.toHaveBeenCalled()
+  })
+
   it('bounds aggregate variable requests and nodes across an entire pause', async () => {
     const engine = new FakeEngine()
     const session = createSession(engine)
