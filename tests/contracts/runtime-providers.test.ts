@@ -223,7 +223,9 @@ describe('built-in runtime providers', () => {
     const running = session.start({ mode: 'run' })
     await vi.waitFor(() => expect(engine.run).toHaveBeenCalledTimes(1))
 
-    expect(engineCreate).toHaveBeenCalledExactlyOnceWith('c')
+    expect(engineCreate).toHaveBeenCalledExactlyOnceWith('c', {
+      cpp: expect.objectContaining({ retainWorker: true, cacheCompilerModule: true }),
+    })
     expect(engine.debugger.enabled).toBe(false)
     expect(engine.fs).toEqual({
       'main.cpp': 'int main() { return 0; }',
