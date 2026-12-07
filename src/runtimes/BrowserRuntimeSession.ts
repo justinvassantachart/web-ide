@@ -2389,6 +2389,13 @@ export class BrowserRuntimeSession implements RuntimeSession {
     //   ⏎   → flush buffered line + '\n' to the program's stdin
     //   ⌫   → erase last char in buffer + visible echo
     //   esc → swallow CSI sequences (arrow keys etc.) so they don't enter the buffer
+    //
+    // The engine's stdin is a buffered pipe: a line written here stays in it
+    // until the program's next read. A program stopped in the debugger is not
+    // reading, so input typed then would answer a later read before the user
+    // is asked for it (for example the `input()` they are about to step over).
+    // While paused only ^C and ^L act; everything else is dropped unechoed
+    // until the program resumes.
     writeStdin(data: string): void {
         // Engine is now long-lived, so gate on `running` to reject stdin between runs.
         if (!this.engine || !this.running) return;
@@ -2397,14 +2404,15 @@ export class BrowserRuntimeSession implements RuntimeSession {
             this.stop();
             return;
         }
-        if (data === '\x04') {
-            this.emitStream('stdout', '^D\r\n');
-            this.engine.stdin.write('\x04');
+        if (data === '\x0c') {
+            this.onClearTerminal.emit();
             this.inputBuf = '';
             return;
         }
-        if (data === '\x0c') {
-            this.onClearTerminal.emit();
+        if (this.debugPaused) return;
+        if (data === '\x04') {
+            this.emitStream('stdout', '^D\r\n');
+            this.engine.stdin.write('\x04');
             this.inputBuf = '';
             return;
         }
