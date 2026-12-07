@@ -51,7 +51,13 @@ const cppPreparationErrorPattern =
   /(^[^\s:]+:\d+:\d+:\s+(?:fatal\s+)?error:|^wasm-ld:\s+error:|^\d+\s+errors?\s+generated\.)/
 
 export function createCppRuntimeProvider(options?: CppRuntimeProviderOptions): RuntimeProvider {
-  const engineOptions = options === undefined ? undefined : { cpp: structuredClone(options.cpp) }
+  // Without host options, still keep one worker and one compiled clang module
+  // per session instead of rebuilding both on every run. Rebuilding leaked
+  // wasm memory faster than Safari reclaims it, ending in out-of-memory errors.
+  // A fresh scope per session keeps caches private to that workspace mount.
+  const engineOptionsFor = (): EngineOptions => options === undefined
+    ? { cpp: { scope: { accountId: 'web-ide-default', projectId: crypto.randomUUID() }, retainWorker: true, cacheCompilerModule: true } }
+    : { cpp: structuredClone(options.cpp) }
   const capabilities = options?.preserveCompilerOnCancel
     ? { ...cppCapabilities, compileOnlyJoin: 1 as const } : cppCapabilities
   return {
@@ -71,7 +77,7 @@ export function createCppRuntimeProvider(options?: CppRuntimeProviderOptions): R
       debugFallbackPath: '/main.cpp',
       emitResumeOnCommand: true,
       breakpointChangesRequireRestart: true,
-      engineOptions,
+      engineOptions: engineOptionsFor(),
     }),
   }
 }

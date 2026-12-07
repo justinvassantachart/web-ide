@@ -724,7 +724,8 @@ describe('BrowserRuntimeSession run lifecycle', () => {
       exitCode: 7,
     })
     expect(adapter.stopAndWait!()).toBe(firstSettlement)
-    expect(engine.stop).not.toHaveBeenCalled()
+    // The default provider retains its worker, so an idle stop releases it once.
+    expect(engine.stop).toHaveBeenCalledTimes(1)
   })
 
   it('shares one pending stopped settlement across repeated running stops', async () => {
