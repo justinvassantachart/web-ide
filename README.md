@@ -263,7 +263,10 @@ and hide it. The visible Terminal button or Ctrl+backquote reopens it; the
 shortcut applies only to the focused workbench. Hiding, maximizing, changing
 the theme, and toggling the sidebar retain the mounted terminal and its output.
 This is the active program's stdin/stdout terminal, not an operating-system
-shell or a collection of terminal sessions.
+shell or a collection of terminal sessions. Typed lines go to the program's
+buffered stdin, so input typed while it runs is read by its next read. While
+the debugger has the program paused it cannot be reading, so typing is ignored
+until it resumes; Ctrl+C and Ctrl+L still work.
 
 With the currently validated Python backend, breakpoint edits made while the
 program is freely running are queued and applied at the next pause before it
